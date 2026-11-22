@@ -355,6 +355,7 @@ export default function RideDashboard({
     setDuration(navigation.duration ?? null);
     setDestination(navigation.destination || "");
     setDestinationName(navigation.destinationName || "");
+    setStops(Array.isArray(navigation.stops) ? navigation.stops : []);
     setSelectedDestination({
       lat: navigation.destinationLat,
       lng: navigation.destinationLng,

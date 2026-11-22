@@ -1,10 +1,10 @@
-
 import { useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import RideDashboard from "./RideDashboard";
 import "./App.css";
 
 const API = "http://localhost:4000";
+const RIDE_SESSION_KEY = "convoy.activeRide";
 
 export default function App() {
   const [mode, setMode] = useState(null);
@@ -21,10 +21,74 @@ export default function App() {
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(true);
 
   const socketRef = useRef(null);
 
-  // CONNECT TO RIDE SOCKET ROOM
+  // RESTORE THE ACTIVE RIDE AFTER A PAGE REFRESH.
+  useEffect(() => {
+    let cancelled = false;
+
+    async function restoreRideSession() {
+      let savedSession;
+
+      try {
+        const rawSession = sessionStorage.getItem(RIDE_SESSION_KEY);
+        if (!rawSession) {
+          setIsRestoring(false);
+          return;
+        }
+
+        savedSession = JSON.parse(rawSession);
+
+        if (!savedSession?.rideCode || !savedSession?.riderId) {
+          sessionStorage.removeItem(RIDE_SESSION_KEY);
+          setIsRestoring(false);
+          return;
+        }
+
+        const response = await fetch(
+          `${API}/api/rides/${encodeURIComponent(savedSession.rideCode)}`
+        );
+
+        if (!response.ok) {
+          throw new Error("This ride is no longer available.");
+        }
+
+        const restoredRide = await response.json();
+        const restoredMember = (restoredRide.members || []).find(
+          (member) => member.riderId === savedSession.riderId
+        );
+
+        if (!restoredMember || restoredMember.status === "left") {
+          throw new Error("Your rider session is no longer active.");
+        }
+
+        if (cancelled) return;
+
+        setRide(restoredRide);
+        setRiderId(savedSession.riderId);
+        setMembers(restoredRide.members || []);
+        setRiderName(restoredMember.name || "");
+        setError("");
+      } catch (restoreError) {
+        sessionStorage.removeItem(RIDE_SESSION_KEY);
+        if (!cancelled) {
+          setError(restoreError.message || "Could not restore your ride.");
+        }
+      } finally {
+        if (!cancelled) setIsRestoring(false);
+      }
+    }
+
+    restoreRideSession();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // CONNECT TO RIDE SOCKET ROOM. This also reconnects the rider after refresh.
   useEffect(() => {
     if (!ride?.rideCode || !riderId) return;
 
@@ -105,6 +169,14 @@ export default function App() {
         throw new Error("The server did not return the ride details.");
       }
 
+      sessionStorage.setItem(
+        RIDE_SESSION_KEY,
+        JSON.stringify({
+          rideCode: data.ride.rideCode,
+          riderId: data.riderId,
+        })
+      );
+
       setRide(data.ride);
       setRiderId(data.riderId);
       setMembers(data.ride.members || []);
@@ -158,6 +230,14 @@ export default function App() {
         throw new Error("The server did not return the joined ride details.");
       }
 
+      sessionStorage.setItem(
+        RIDE_SESSION_KEY,
+        JSON.stringify({
+          rideCode: data.ride.rideCode,
+          riderId: data.riderId,
+        })
+      );
+
       setRide(data.ride);
       setRiderId(data.riderId);
       setMembers(data.ride.members || []);
@@ -176,6 +256,7 @@ export default function App() {
       socketRef.current = null;
     }
 
+    sessionStorage.removeItem(RIDE_SESSION_KEY);
     setSocketConnection(null);
     setRide(null);
     setRiderId(null);
@@ -188,6 +269,15 @@ export default function App() {
   const currentMember = members.find(
     (member) => member.riderId === riderId
   );
+
+  // Avoid briefly showing the home page while checking a saved ride.
+  if (isRestoring) {
+    return (
+      <main className="app" style={{ minHeight: "100vh", display: "grid", placeItems: "center" }}>
+        <p>Restoring your CONVOY ride...</p>
+      </main>
+    );
+  }
 
   // DASHBOARD
   if (ride && riderId) {

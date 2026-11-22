@@ -24,6 +24,8 @@ model Ride {
   exitRequests  ExitRequest[]
   events        RideEvent[]
   locations     LocationHistory[]
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId        String?
 
   @@index([createdAt])
   @@index([status])
@@ -54,6 +56,22 @@ model RideMember {
 
   @@unique([rideCode, riderId])
   @@index([rideCode, status])
+  @@index([userId])
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String?
+  googleSub    String?  @unique
+  emergencyContactName  String?
+  emergencyContactPhone String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  members      RideMember[]
+
+  @@index([createdAt])
 }
 
 model RideNavigation {

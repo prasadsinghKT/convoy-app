@@ -197,6 +197,7 @@ export default function App() {
 
     const connection = io(API, {
       transports: ["websocket", "polling"],
+      auth: { token: sessionStorage.getItem(AUTH_TOKEN_KEY) || "" },
     });
 
     socketRef.current = connection;

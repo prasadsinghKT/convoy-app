@@ -8,7 +8,7 @@ import {
   setMemberOnline, updateMemberLocation, updateRideStatus, requestExit, reviewExitRequest, createSos,
 } from "./src/rideStore.js";
 import { prisma } from "./src/db.js";
-import { authenticateRequest, registerAccount, loginAccount, googleLogin, getAccount, updateEmergencyContact } from "./src/auth.js";
+import { authenticateRequest, registerAccount, loginAccount, googleLogin, getAccount, updateEmergencyContact, getAccountRideHistory } from "./src/auth.js";
 
 const app = express();
 app.use(cors());
@@ -51,6 +51,11 @@ app.get("/api/auth/me", async (req, res) => {
   if (!req.auth?.sub) return res.status(401).json({ error: "Please sign in." });
   const user = await getAccount(req.auth.sub);
   return user ? res.json({ user }) : res.status(401).json({ error: "Account not found." });
+});
+app.get("/api/auth/rides", async (req, res) => {
+  if (!req.auth?.sub) return res.status(401).json({ error: "Please sign in." });
+  try { return res.json({ rides: await getAccountRideHistory(req.auth.sub) }); }
+  catch (error) { console.error("Ride history:", error); return res.status(500).json({ error: "Could not retrieve ride history." }); }
 });
 app.put("/api/auth/emergency-contact", async (req, res) => {
   if (!req.auth?.sub) return res.status(401).json({ error: "Please sign in." });

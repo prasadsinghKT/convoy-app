@@ -23,6 +23,8 @@ export default function App() {
   const [riderName, setRiderName] = useState("");
   const [rideName, setRideName] = useState("Weekend Ride");
   const [destination, setDestination] = useState("");
+  const [createDestinationSuggestions, setCreateDestinationSuggestions] = useState([]);
+  const [selectedCreateDestination, setSelectedCreateDestination] = useState(null);
   const [rideCodeInput, setRideCodeInput] = useState("");
 
   const [ride, setRide] = useState(null);
@@ -35,6 +37,23 @@ export default function App() {
   const [isRestoring, setIsRestoring] = useState(true);
 
   const socketRef = useRef(null);
+  useEffect(() => {
+    if (mode !== "create" || destination.trim().length < 2 || selectedCreateDestination) { setCreateDestinationSuggestions([]); return; }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const url = "https://photon.komoot.io/api/?q=" + encodeURIComponent(destination.trim()) + "&limit=6&lang=en";
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) return;
+        const data = await response.json();
+        setCreateDestinationSuggestions((data.features || []).map((feature) => {
+          const p = feature.properties || {}, c = feature.geometry?.coordinates || [];
+          return { name: p.name || p.city || p.street || "Place", address: [p.street,p.city,p.state,p.country].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", "), lat: Number(c[1]), lng: Number(c[0]) };
+        }).filter((place) => Number.isFinite(place.lat) && Number.isFinite(place.lng)));
+      } catch (error) { if (error.name !== "AbortError") setCreateDestinationSuggestions([]); }
+    }, 300);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [mode, destination, selectedCreateDestination]);
 
 
   useEffect(() => {
@@ -248,9 +267,28 @@ export default function App() {
       return;
     }
 
+    if (!destination.trim()) { setError("Choose your first destination before creating the ride."); return; }
     setLoading(true);
-
     try {
+      const start = await new Promise((resolve, reject) => {
+        if (!navigator.geolocation) return reject(new Error("Location is required to prepare the route. Enable GPS and try again."));
+        navigator.geolocation.getCurrentPosition((position) => resolve({ lat: position.coords.latitude, lng: position.coords.longitude }), () => reject(new Error("Allow location access so CONVOY can prepare the route from your current position.")), { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+      });
+      let place = selectedCreateDestination;
+      if (!place) {
+        const searchResponse = await fetch("https://photon.komoot.io/api/?q=" + encodeURIComponent(destination.trim()) + "&limit=1&lang=en");
+        const searchData = await searchResponse.json();
+        const feature = searchData.features?.[0];
+        if (!feature) throw new Error("Destination not found. Choose a result from the suggestions.");
+        place = { name: feature.properties?.name || destination.trim(), address: [feature.properties?.city,feature.properties?.state,feature.properties?.country].filter(Boolean).join(", "), lat: Number(feature.geometry.coordinates[1]), lng: Number(feature.geometry.coordinates[0]) };
+      }
+      const routeResponse = await fetch("https://router.project-osrm.org/route/v1/driving/" + start.lng + "," + start.lat + ";" + place.lng + "," + place.lat + "?overview=full&geometries=geojson");
+      const routeData = await routeResponse.json();
+      if (!routeResponse.ok || routeData.code !== "Ok" || !routeData.routes?.length) throw new Error("Could not calculate a driving route to that destination.");
+      const bestRoute = routeData.routes[0];
+      const route = bestRoute.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+      const destinationLabel = [place.name, place.address].filter(Boolean).join(", ");
+      const navigation = { destination: place.name, destinationName: destinationLabel, destinationLat: place.lat, destinationLng: place.lng, route, stops: [], distance: Number((bestRoute.distance / 1000).toFixed(1)), duration: Math.ceil(bestRoute.duration / 60) };
       const response = await fetch(`${API}/api/rides`, {
         method: "POST",
         headers: {
@@ -260,6 +298,7 @@ export default function App() {
         body: JSON.stringify({
           name: rideName.trim() || "Weekend Ride",
           destination: destination.trim(),
+          navigation,
           creatorName: riderName.trim(),
         }),
       });
@@ -573,13 +612,20 @@ export default function App() {
                     placeholder="Weekend Ride"
                   />
 
-                  <label>Destination</label>
-
-                  <input
-                    value={destination}
-                    onChange={(e) => setDestination(e.target.value)}
-                    placeholder="Enter destination"
-                  />
+                  <label>First destination</label>
+                  <div className="create-destination-field">
+                    <input value={destination} onChange={(e) => { setDestination(e.target.value); setSelectedCreateDestination(null); }} placeholder="Search city, place or address" autoComplete="off" required />
+                    {createDestinationSuggestions.length > 0 && !selectedCreateDestination && (
+                      <div className="create-destination-results">
+                        {createDestinationSuggestions.map((place) => (
+                          <button type="button" key={String(place.lat) + "-" + String(place.lng)} onClick={() => { setDestination(place.name); setSelectedCreateDestination(place); setCreateDestinationSuggestions([]); }}>
+                            <strong>{place.name}</strong><small>{place.address}</small>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <p className="create-route-hint">Your current GPS location and this destination prepare the shared route before the ride is created.</p>
 
                   <button
                     type="submit"

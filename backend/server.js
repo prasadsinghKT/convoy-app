@@ -73,9 +73,29 @@ app.get("/api/health", async (_req, res) => {
 
 app.post("/api/rides", async (req, res) => {
   try {
-    const { name, destination, creatorName } = req.body || {};
+    const { name, destination, creatorName, navigation } = req.body || {};
     if (name != null && typeof name !== "string") return res.status(400).json({ error: "Ride name must be text." });
-    const { ride, creatorId } = await createRide({ name, destination, creatorName, userId: req.auth?.sub || null });
+    let initialNavigation = null;
+    if (navigation) {
+      const { destinationLat, destinationLng, route, destinationName, distance, duration, stops } = navigation;
+      if (typeof destination !== "string" || !destination.trim() ||
+        !Number.isFinite(Number(destinationLat)) || !Number.isFinite(Number(destinationLng)) ||
+        !Array.isArray(route) || route.length < 2 ||
+        !route.every((point) => Array.isArray(point) && point.length === 2 && point.every((value) => Number.isFinite(Number(value))))) {
+        return res.status(400).json({ error: "The initial destination route is incomplete. Please select a destination and calculate its route." });
+      }
+      initialNavigation = {
+        destination: destination.trim(),
+        destinationName: String(destinationName || destination).trim(),
+        destinationLat: Number(destinationLat),
+        destinationLng: Number(destinationLng),
+        route: route.map((point) => [Number(point[0]), Number(point[1])]),
+        stops: Array.isArray(stops) ? stops : [],
+        distance: Number.isFinite(Number(distance)) ? Number(distance) : null,
+        duration: Number.isFinite(Number(duration)) ? Number(duration) : null,
+      };
+    }
+    const { ride, creatorId } = await createRide({ name, destination, creatorName, navigation: initialNavigation, userId: req.auth?.sub || null });
     return res.status(201).json({ success: true, rideCode: ride.rideCode, riderId: creatorId, ride });
   } catch (error) { console.error("Create ride:", error); return res.status(500).json({ error: "Could not create ride." }); }
 });
@@ -137,7 +157,7 @@ app.post("/api/rides/:code/sos", async (req, res) => {
 
 app.put("/api/rides/:code/navigation", async (req, res) => {
   try {
-    const { adminId, destination, destinationName, destinationLat, destinationLng, route, distance, duration } = req.body || {};
+    const { adminId, destination, destinationName, destinationLat, destinationLng, route, stops, distance, duration } = req.body || {};
     if (typeof destination !== "string" || !destination.trim() || !Array.isArray(route) || route.length < 2 ||
       !route.every((point) => Array.isArray(point) && point.length === 2 && Number.isFinite(Number(point[0])) && Number.isFinite(Number(point[1]))) ||
       !Number.isFinite(Number(destinationLat)) || !Number.isFinite(Number(destinationLng))) {
@@ -147,6 +167,7 @@ app.put("/api/rides/:code/navigation", async (req, res) => {
       destination: destination.trim(), destinationName: String(destinationName || destination).trim(),
       destinationLat: Number(destinationLat), destinationLng: Number(destinationLng),
       route: route.map((point) => [Number(point[0]), Number(point[1])]),
+      stops: Array.isArray(stops) ? stops : [],
       distance: Number.isFinite(Number(distance)) ? Number(distance) : null,
       duration: Number.isFinite(Number(duration)) ? Number(duration) : null,
     }, req.auth?.sub || null);

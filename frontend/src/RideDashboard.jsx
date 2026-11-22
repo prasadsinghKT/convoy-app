@@ -1076,6 +1076,34 @@ export default function RideDashboard({
         )
       )}
 
+      {sosAlert && <section className="sos-banner" role="alert"><strong>SOS ALERT</strong><span>{sosAlert.message || "A crew member needs help."}</span><button onClick={() => setSosAlert(null)}>Dismiss</button></section>}
+
+      <section className="ride-overview-strip">
+        <div><span>RIDE STATUS</span><strong>{ride.status?.toUpperCase() || "WAITING"}</strong></div>
+        <div><span>RIDE DURATION</span><strong>{ride.startedAt ? Math.floor(Math.max(0, ((ride.endedAt || elapsedNow) - ride.startedAt) / 60000)) + " min" : "Not started"}</strong></div>
+        <div><span>CREW ONLINE</span><strong>{activeMembers.filter((member) => member.online).length}/{activeMembers.length}</strong></div>
+      </section>
+
+      {(ride.exitRequests || []).some((request) => request.status === "pending" && (isRideAdmin || request.riderId === currentRiderId)) && (
+        <section className="crew-panel">
+          <h2>{isRideAdmin ? "Exit requests" : "Your exit request"}</h2>
+          {(ride.exitRequests || []).filter((request) => request.status === "pending" && (isRideAdmin || request.riderId === currentRiderId)).map((request) => (
+            <div className="exit-request-item" key={request.id}>
+              <div><strong>{activeMembers.find((member) => member.riderId === request.riderId)?.name || "Crew member"}</strong><p>Requested {new Date(request.requestedAt).toLocaleString()}</p></div>
+              {isRideAdmin ? <div className="control-buttons"><button className="approve-button" onClick={() => reviewExit(request.id, "approved")}>Approve</button><button className="reject-button" onClick={() => reviewExit(request.id, "rejected")}>Reject</button></div> : <span>Waiting for Admin approval</span>}
+            </div>
+          ))}
+        </section>
+      )}
+
+      <section className="crew-panel">
+        <div className="section-heading"><h2>Ride activity</h2><span>Latest events</span></div>
+        {(ride.events || []).slice(0, 8).map((event) => (
+          <div className="activity-row" key={event.id}><span className="activity-dot" /><div><strong>{event.message}</strong><small>{new Date(event.createdAt).toLocaleString()}</small></div></div>
+        ))}
+        {(!ride.events || ride.events.length === 0) && <p>No activity recorded yet.</p>}
+      </section>
+
       {/* MAP */}
       <section className="nav-map-card">
         <div className="map-topbar">

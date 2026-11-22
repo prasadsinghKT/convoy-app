@@ -223,10 +223,41 @@ async function updateMemberLocation(rideCode, riderId, { lat, lng, speed }) {
     data: { lat, lng, speed: speed == null ? null : speed, lastUpdate: new Date(), online: true },
   });
   if (!result.count) return null;
-  // Keep a low-frequency breadcrumb trail; never write every GPS packet.
-  const last = await prisma.locationHistory.findFirst({ where: { rideCode: code, riderId }, orderBy: { recordedAt: "desc" }, select: { recordedAt: true } });
+
+  const last = await prisma.locationHistory.findFirst({
+    where: { rideCode: code, riderId }, orderBy: { recordedAt: "desc" }, select: { recordedAt: true },
+  });
   if (!last || Date.now() - last.recordedAt.getTime() >= 30000) {
     await prisma.locationHistory.create({ data: { rideCode: code, riderId, lat, lng, speed: speed == null ? null : speed } });
+  }
+
+  // Evaluate adjacent crew members in convoy order after each GPS update.
+  const ride = await prisma.ride.findUnique({ where: { rideCode: code }, include: { members: true } });
+  if (ride?.status === "active") {
+    const active = ride.members.filter((m) => m.status === "riding" && m.online && m.lat != null && m.lng != null);
+    const leader = active.find((m) => m.role === "leader");
+    const tail = active.find((m) => m.role === "tailEnder");
+    const ordered = [...(leader ? [leader] : []), ...active.filter((m) => m.role !== "leader" && m.role !== "tailEnder"), ...(tail ? [tail] : [])];
+    const toRad = (v) => v * Math.PI / 180;
+    const events = [];
+    for (let i = 1; i < ordered.length; i += 1) {
+      const ahead = ordered[i - 1], behind = ordered[i];
+      const dLat = toRad(behind.lat - ahead.lat), dLng = toRad(behind.lng - ahead.lng);
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(ahead.lat)) * Math.cos(toRad(behind.lat)) * Math.sin(dLng / 2) ** 2;
+      const meters = 2 * 6371000 * Math.asin(Math.sqrt(h));
+      if (meters > 150) {
+        const since = behind.separatedSince || new Date();
+        const confirmed = Date.now() - since.getTime() >= 15000;
+        await prisma.rideMember.update({ where: { riderId: behind.riderId }, data: { separated: confirmed, separatedSince: since, separationDistance: Math.round(meters), separationType: confirmed ? "confirmed" : "warning" } });
+        if (confirmed && !behind.separated) events.push({ riderId: behind.riderId, message: behind.name + " is more than 150 m behind the convoy", distance: Math.round(meters) });
+      } else if (behind.separated || behind.separatedSince) {
+        await prisma.rideMember.update({ where: { riderId: behind.riderId }, data: { separated: false, separatedSince: null, separationDistance: null, separationType: null } });
+        if (behind.separated) events.push({ riderId: behind.riderId, message: behind.name + " has rejoined the convoy" });
+      }
+    }
+    if (events.length) await prisma.$transaction(events.map((event) => prisma.rideEvent.create({
+      data: { rideCode: code, riderId: event.riderId, eventType: event.message.includes("rejoined") ? "SEPARATION_CLEARED" : "SEPARATION_ALERT", message: event.message, metadata: { distance: event.distance } },
+    })));
   }
   return getRide(code);
 }

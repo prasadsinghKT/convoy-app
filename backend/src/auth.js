@@ -117,6 +117,7 @@ export async function getAccountRideHistory(userId) {
     joinedAt: membership.joinedAt,
     startedAt: membership.ride.startedAt,
     endedAt: membership.ride.endedAt,
+    createdAt: membership.ride.createdAt,
     navigation: membership.ride.navigation,
     members: membership.ride.members,
     events: membership.ride.events,

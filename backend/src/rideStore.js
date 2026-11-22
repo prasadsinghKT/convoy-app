@@ -95,10 +95,12 @@ async function joinRide(rideCode, riderName, userId = null) {
   return { ride: await getRide(code), riderId };
 }
 
-async function adminRide(rideCode, adminId) {
+async function adminRide(rideCode, adminId, userId = null) {
   const ride = await prisma.ride.findUnique({ where: { rideCode: normalizeCode(rideCode) } });
   if (!ride) return { error: "Ride not found.", status: 404 };
   if (!adminId || adminId !== ride.adminId) return { error: "Only the ride Admin can perform this action.", status: 403 };
+  const adminMember = await prisma.rideMember.findFirst({ where: { rideCode: ride.rideCode, riderId: ride.adminId } });
+  if (adminMember?.userId && adminMember.userId !== userId) return { error: "Sign in with the account that owns this ride Admin role.", status: 403 };
   return { ride };
 }
 
@@ -160,10 +162,11 @@ async function markMemberLeft(rideCode, riderId) {
   return { ride: await getRide(code) };
 }
 
-async function requestExit(rideCode, riderId) {
+async function requestExit(rideCode, riderId, userId = null) {
   const code = normalizeCode(rideCode);
   const member = await prisma.rideMember.findFirst({ where: { rideCode: code, riderId, status: "riding" } });
   if (!member) return { error: "Active crew member not found.", status: 404 };
+  if (member.userId && member.userId !== userId) return { error: "Sign in with the account linked to this rider.", status: 403 };
   if (member.isAdmin) return { error: "Admin cannot request to leave. End the ride or transfer Admin first.", status: 409 };
   const existing = await prisma.exitRequest.findFirst({ where: { rideCode: code, riderId, status: "pending" } });
   if (existing) return { ride: await getRide(code) };
@@ -199,13 +202,14 @@ async function updateNavigation(rideCode, adminId, navigation) {
   return { ride: await getRide(code) };
 }
 
-async function createSos(rideCode, riderId, details = "") {
+async function createSos(rideCode, riderId, details = "", userId = null) {
   const code = normalizeCode(rideCode);
   const member = await prisma.rideMember.findFirst({
     where: { rideCode: code, riderId, status: "riding" },
     include: { user: { select: { emergencyContactName: true, emergencyContactPhone: true } } },
   });
   if (!member) return { error: "Active crew member not found.", status: 404 };
+  if (member.userId && member.userId !== userId) return { error: "Sign in with the account linked to this rider.", status: 403 };
   await prisma.rideEvent.create({
     data: {
       rideCode: code, riderId, eventType: "SOS_ALERT", message: `SOS from ${member.name}`,

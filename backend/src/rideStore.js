@@ -36,6 +36,8 @@ function toPublicRide(ride) {
     destination: ride.destination, creatorId: ride.creatorId, adminId: ride.adminId,
     createdAt: new Date(ride.createdAt).getTime(),
     startedAt: ride.startedAt ? new Date(ride.startedAt).getTime() : null,
+    pausedAt: ride.pausedAt ? new Date(ride.pausedAt).getTime() : null,
+    totalPausedMs: ride.totalPausedMs || 0,
     endedAt: ride.endedAt ? new Date(ride.endedAt).getTime() : null,
     status: ride.status,
     roles: { leaderId: leader?.riderId || null, tailEnderId: tailEnder?.riderId || null },
@@ -125,7 +127,15 @@ async function updateRideStatus(rideCode, adminId, action, userId = null) {
       data: {
         status: transition.to,
         ...(action === "start" && !ride.startedAt ? { startedAt: now } : {}),
-        ...(action === "end" ? { endedAt: now } : {}),
+        ...(action === "pause" ? { pausedAt: now } : {}),
+        ...(["resume", "start"].includes(action) && ride.pausedAt ? {
+          pausedAt: null,
+          totalPausedMs: (ride.totalPausedMs || 0) + Math.max(0, now.getTime() - ride.pausedAt.getTime()),
+        } : {}),
+        ...(action === "end" ? {
+          endedAt: now,
+          ...(ride.pausedAt ? { pausedAt: null, totalPausedMs: (ride.totalPausedMs || 0) + Math.max(0, now.getTime() - ride.pausedAt.getTime()) } : {}),
+        } : {}),
       },
     });
     await logEvent(tx, ride.rideCode, adminId, transition.event, transition.message);

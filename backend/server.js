@@ -8,7 +8,7 @@ import {
   setMemberOnline, updateMemberLocation, updateRideStatus, requestExit, reviewExitRequest, createSos,
 } from "./src/rideStore.js";
 import { prisma } from "./src/db.js";
-import { authenticateRequest, registerAccount, loginAccount, googleLogin, getAccount, updateEmergencyContact, getAccountRideHistory } from "./src/auth.js";
+import { authenticateRequest, registerAccount, loginAccount, googleLogin, getAccount, updateEmergencyContact, getAccountRideHistory, verifyToken } from "./src/auth.js";
 
 const app = express();
 app.use(cors());
@@ -174,6 +174,13 @@ io.on("connection", (socket) => {
       if (!ride) return;
       const member = ride.members.find((item) => item.riderId === riderId);
       if (!member || member.status === "left") { socket.emit("join_error", { message: "You cannot join this ride." }); return; }
+      if (member.userId) {
+        const account = verifyToken(socket.handshake.auth?.token);
+        if (!account || account.sub !== member.userId) {
+          socket.emit("join_error", { message: "Sign in with the account linked to this rider." });
+          return;
+        }
+      }
       socket.join(ride.rideCode);
       socket.data.rideCode = ride.rideCode;
       socket.data.riderId = riderId;

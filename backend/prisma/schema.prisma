@@ -84,6 +84,7 @@ model RideNavigation {
   destinationLat  Float
   destinationLng  Float
   route           Json
+  stops           Json     @default("[]")
   distance        Float?
   duration        Float?
   updatedAt       DateTime @updatedAt

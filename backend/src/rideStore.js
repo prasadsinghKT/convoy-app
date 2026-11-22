@@ -104,8 +104,8 @@ async function adminRide(rideCode, adminId, userId = null) {
   return { ride };
 }
 
-async function updateRideStatus(rideCode, adminId, action) {
-  const auth = await adminRide(rideCode, adminId);
+async function updateRideStatus(rideCode, adminId, action, userId = null) {
+  const auth = await adminRide(rideCode, adminId, userId);
   if (auth.error) return auth;
   const { ride } = auth;
   const transitions = {
@@ -132,8 +132,8 @@ async function updateRideStatus(rideCode, adminId, action) {
   return { ride: await getRide(ride.rideCode) };
 }
 
-async function assignMemberRole(rideCode, adminId, targetRiderId, requestedRole) {
-  const auth = await adminRide(rideCode, adminId);
+async function assignMemberRole(rideCode, adminId, targetRiderId, requestedRole, userId = null) {
+  const auth = await adminRide(rideCode, adminId, userId);
   if (auth.error) return auth;
   const code = normalizeCode(rideCode);
   if (!["member", "leader", "tailEnder"].includes(requestedRole)) return { error: "Invalid role.", status: 400 };
@@ -177,8 +177,8 @@ async function requestExit(rideCode, riderId, userId = null) {
   return { ride: await getRide(code) };
 }
 
-async function reviewExitRequest(rideCode, adminId, requestId, decision) {
-  const auth = await adminRide(rideCode, adminId);
+async function reviewExitRequest(rideCode, adminId, requestId, decision, userId = null) {
+  const auth = await adminRide(rideCode, adminId, userId);
   if (auth.error) return auth;
   if (!["approved", "rejected"].includes(decision)) return { error: "Invalid decision.", status: 400 };
   const request = await prisma.exitRequest.findFirst({ where: { id: requestId, rideCode: normalizeCode(rideCode), status: "pending" } });
@@ -191,8 +191,8 @@ async function reviewExitRequest(rideCode, adminId, requestId, decision) {
   return { ride: await getRide(rideCode) };
 }
 
-async function updateNavigation(rideCode, adminId, navigation) {
-  const auth = await adminRide(rideCode, adminId);
+async function updateNavigation(rideCode, adminId, navigation, userId = null) {
+  const auth = await adminRide(rideCode, adminId, userId);
   if (auth.error) return auth;
   const code = normalizeCode(rideCode);
   await prisma.$transaction(async (tx) => {

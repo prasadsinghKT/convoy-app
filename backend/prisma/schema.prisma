@@ -17,6 +17,8 @@ model Ride {
   status      String   @default("active")
   createdAt   DateTime @default(now())
   startedAt   DateTime?
+  pausedAt    DateTime?
+  totalPausedMs Int      @default(0)
   endedAt     DateTime?
 
   members       RideMember[]

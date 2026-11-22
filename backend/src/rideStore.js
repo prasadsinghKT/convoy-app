@@ -21,6 +21,7 @@ function toPublicRide(ride) {
   if (!ride) return null;
   const members = (ride.members || []).map((member) => ({
     ...member,
+    userId: undefined,
     lastUpdate: member.lastUpdate ? new Date(member.lastUpdate).getTime() : null,
     separatedSince: member.separatedSince ? new Date(member.separatedSince).getTime() : null,
     leftAt: member.leftAt ? new Date(member.leftAt).getTime() : null,

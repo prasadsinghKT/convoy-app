@@ -1086,7 +1086,7 @@ export default function RideDashboard({
         </section>
       )}
 
-      {sosAlert && <section className="sos-banner" role="alert"><strong>SOS ALERT</strong><span>{sosAlert.message || "A crew member needs help."}</span><button onClick={() => setSosAlert(null)}>Dismiss</button></section>}
+      {sosAlert && <section className="sos-banner" role="alert"><strong>SOS ALERT</strong><span>{sosAlert.message || "A crew member needs help."}{sosAlert.metadata?.emergencyContactName && <small>Emergency contact: {sosAlert.metadata.emergencyContactName} · {sosAlert.metadata.emergencyContactPhone}</small>}</span><button onClick={() => setSosAlert(null)}>Dismiss</button></section>}
 
       <section className="ride-overview-strip">
         <div><span>RIDE STATUS</span><strong>{ride.status?.toUpperCase() || "WAITING"}</strong></div>

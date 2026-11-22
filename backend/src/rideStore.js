@@ -66,7 +66,7 @@ async function logEvent(tx, rideCode, riderId, eventType, message, metadata) {
   });
 }
 
-async function createRide({ name, destination, creatorName }) {
+async function createRide({ name, destination, creatorName, userId = null }) {
   const rideCode = await generateRideCode();
   const rideId = `ride_${randomUUID()}`;
   const creatorId = `rider_${randomUUID()}`;
@@ -75,21 +75,21 @@ async function createRide({ name, destination, creatorName }) {
       rideId, rideCode, name: String(name || "Weekend Ride").trim(),
       destination: String(destination || "").trim(), creatorId, adminId: creatorId,
       status: "waiting",
-      members: { create: { riderId: creatorId, name: String(creatorName || "Rider").trim(), role: "member", isAdmin: true } },
+      members: { create: { riderId: creatorId, userId, name: String(creatorName || "Rider").trim(), role: "member", isAdmin: true } },
       events: { create: { riderId: creatorId, eventType: "RIDE_CREATED", message: "Ride session created" } },
     }, include: rideInclude,
   });
   return { ride: toPublicRide(ride), creatorId };
 }
 
-async function joinRide(rideCode, riderName) {
+async function joinRide(rideCode, riderName, userId = null) {
   const code = normalizeCode(rideCode);
   const existing = await prisma.ride.findUnique({ where: { rideCode: code }, select: { rideCode: true, status: true } });
   if (!existing || !["waiting", "active", "paused"].includes(existing.status)) return null;
   const riderId = `rider_${randomUUID()}`;
   const name = String(riderName || "Rider").trim();
   await prisma.$transaction([
-    prisma.rideMember.create({ data: { riderId, rideCode: code, name } }),
+    prisma.rideMember.create({ data: { riderId, rideCode: code, name, userId } }),
     prisma.rideEvent.create({ data: { rideCode: code, riderId, eventType: "RIDER_JOINED", message: `${name} joined the ride` } }),
   ]);
   return { ride: await getRide(code), riderId };

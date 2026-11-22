@@ -2,6 +2,12 @@ import { randomInt, randomUUID } from "node:crypto";
 import { prisma } from "./db.js";
 
 const normalizeCode = (code) => String(code || "").trim().toUpperCase();
+const rideInclude = {
+  members: { orderBy: { joinedAt: "asc" } },
+  exitRequests: { orderBy: { requestedAt: "desc" } },
+  navigation: true,
+  events: { orderBy: { createdAt: "desc" }, take: 50 },
+};
 
 async function generateRideCode() {
   for (let attempt = 0; attempt < 30; attempt += 1) {
@@ -10,12 +16,6 @@ async function generateRideCode() {
   }
   throw new Error("Could not generate a unique ride code. Try again.");
 }
-
-const rideInclude = {
-  members: { orderBy: { joinedAt: "asc" } },
-  exitRequests: { orderBy: { requestedAt: "desc" } },
-  navigation: true,
-};
 
 function toPublicRide(ride) {
   if (!ride) return null;
@@ -31,12 +31,8 @@ function toPublicRide(ride) {
   const leader = members.find((member) => member.role === "leader");
   const tailEnder = members.find((member) => member.role === "tailEnder");
   return {
-    rideId: ride.rideId,
-    rideCode: ride.rideCode,
-    name: ride.name,
-    destination: ride.destination,
-    creatorId: ride.creatorId,
-    adminId: ride.adminId,
+    rideId: ride.rideId, rideCode: ride.rideCode, name: ride.name,
+    destination: ride.destination, creatorId: ride.creatorId, adminId: ride.adminId,
     createdAt: new Date(ride.createdAt).getTime(),
     startedAt: ride.startedAt ? new Date(ride.startedAt).getTime() : null,
     endedAt: ride.endedAt ? new Date(ride.endedAt).getTime() : null,
@@ -48,11 +44,26 @@ function toPublicRide(ride) {
       requestedAt: new Date(request.requestedAt).getTime(),
       reviewedAt: request.reviewedAt ? new Date(request.reviewedAt).getTime() : null,
     })),
+    events: (ride.events || []).map((event) => ({
+      ...event, createdAt: new Date(event.createdAt).getTime(),
+    })),
     navigation: ride.navigation ? {
-      ...ride.navigation,
-      updatedAt: new Date(ride.navigation.updatedAt).getTime(),
+      ...ride.navigation, updatedAt: new Date(ride.navigation.updatedAt).getTime(),
     } : null,
   };
+}
+
+async function getRide(rideCode) {
+  const ride = await prisma.ride.findUnique({
+    where: { rideCode: normalizeCode(rideCode) }, include: rideInclude,
+  });
+  return toPublicRide(ride);
+}
+
+async function logEvent(tx, rideCode, riderId, eventType, message, metadata) {
+  await tx.rideEvent.create({
+    data: { rideCode, riderId: riderId || null, eventType, message, metadata: metadata || undefined },
+  });
 }
 
 async function createRide({ name, destination, creatorName }) {
@@ -61,79 +72,77 @@ async function createRide({ name, destination, creatorName }) {
   const creatorId = `rider_${randomUUID()}`;
   const ride = await prisma.ride.create({
     data: {
-      rideId, rideCode,
-      name: String(name || "Weekend Ride").trim(),
-      destination: String(destination || "").trim(),
-      creatorId, adminId: creatorId,
-      members: { create: {
-        riderId: creatorId,
-        name: String(creatorName || "Rider").trim(),
-        role: "member",
-        isAdmin: true,
-      } },
-      events: { create: {
-        riderId: creatorId,
-        eventType: "RIDE_CREATED",
-        message: "Ride session created",
-      } },
-    },
-    include: rideInclude,
+      rideId, rideCode, name: String(name || "Weekend Ride").trim(),
+      destination: String(destination || "").trim(), creatorId, adminId: creatorId,
+      status: "waiting",
+      members: { create: { riderId: creatorId, name: String(creatorName || "Rider").trim(), role: "member", isAdmin: true } },
+      events: { create: { riderId: creatorId, eventType: "RIDE_CREATED", message: "Ride session created" } },
+    }, include: rideInclude,
   });
   return { ride: toPublicRide(ride), creatorId };
 }
 
 async function joinRide(rideCode, riderName) {
   const code = normalizeCode(rideCode);
-  const existing = await prisma.ride.findUnique({
-    where: { rideCode: code },
-    select: { rideCode: true, status: true },
-  });
-  if (!existing || existing.status !== "active") return null;
+  const existing = await prisma.ride.findUnique({ where: { rideCode: code }, select: { rideCode: true, status: true } });
+  if (!existing || !["waiting", "active", "paused"].includes(existing.status)) return null;
   const riderId = `rider_${randomUUID()}`;
   const name = String(riderName || "Rider").trim();
   await prisma.$transaction([
     prisma.rideMember.create({ data: { riderId, rideCode: code, name } }),
-    prisma.rideEvent.create({
-      data: { rideCode: code, riderId, eventType: "RIDER_JOINED", message: `${name} joined the ride` },
-    }),
+    prisma.rideEvent.create({ data: { rideCode: code, riderId, eventType: "RIDER_JOINED", message: `${name} joined the ride` } }),
   ]);
   return { ride: await getRide(code), riderId };
 }
 
-async function getRide(rideCode) {
-  const ride = await prisma.ride.findUnique({
-    where: { rideCode: normalizeCode(rideCode) },
-    include: rideInclude,
+async function adminRide(rideCode, adminId) {
+  const ride = await prisma.ride.findUnique({ where: { rideCode: normalizeCode(rideCode) } });
+  if (!ride) return { error: "Ride not found.", status: 404 };
+  if (!adminId || adminId !== ride.adminId) return { error: "Only the ride Admin can perform this action.", status: 403 };
+  return { ride };
+}
+
+async function updateRideStatus(rideCode, adminId, action) {
+  const auth = await adminRide(rideCode, adminId);
+  if (auth.error) return auth;
+  const { ride } = auth;
+  const transitions = {
+    start: { from: ["waiting", "paused"], to: "active", event: "RIDE_STARTED", message: "Admin started the ride" },
+    pause: { from: ["active"], to: "paused", event: "RIDE_PAUSED", message: "Admin paused the ride" },
+    resume: { from: ["paused"], to: "active", event: "RIDE_RESUMED", message: "Admin resumed the ride" },
+    end: { from: ["active", "paused", "waiting"], to: "completed", event: "RIDE_ENDED", message: "Admin ended the ride" },
+  };
+  const transition = transitions[action];
+  if (!transition) return { error: "Unsupported ride action.", status: 400 };
+  if (!transition.from.includes(ride.status)) return { error: `Cannot ${action} a ride that is ${ride.status}.`, status: 409 };
+  const now = new Date();
+  await prisma.$transaction(async (tx) => {
+    await tx.ride.update({
+      where: { rideCode: ride.rideCode },
+      data: {
+        status: transition.to,
+        ...(action === "start" && !ride.startedAt ? { startedAt: now } : {}),
+        ...(action === "end" ? { endedAt: now } : {}),
+      },
+    });
+    await logEvent(tx, ride.rideCode, adminId, transition.event, transition.message);
   });
-  return toPublicRide(ride);
+  return { ride: await getRide(ride.rideCode) };
 }
 
 async function assignMemberRole(rideCode, adminId, targetRiderId, requestedRole) {
+  const auth = await adminRide(rideCode, adminId);
+  if (auth.error) return auth;
   const code = normalizeCode(rideCode);
-  const ride = await prisma.ride.findUnique({
-    where: { rideCode: code }, include: { members: true },
-  });
-  if (!ride) return { error: "Ride not found.", status: 404 };
-  if (adminId !== ride.adminId) return { error: "Only the ride Admin can change crew roles.", status: 403 };
   if (!["member", "leader", "tailEnder"].includes(requestedRole)) return { error: "Invalid role.", status: 400 };
-  const target = ride.members.find((member) => member.riderId === targetRiderId);
-  if (!target || target.status === "left") return { error: "Active crew member not found.", status: 404 };
-
+  const target = await prisma.rideMember.findFirst({ where: { rideCode: code, riderId: targetRiderId, status: "riding" } });
+  if (!target) return { error: "Active crew member not found.", status: 404 };
   await prisma.$transaction(async (tx) => {
-    if (requestedRole !== "member") {
-      await tx.rideMember.updateMany({
-        where: { rideCode: code, role: requestedRole, riderId: { not: targetRiderId } },
-        data: { role: "member" },
-      });
-    }
-    await tx.rideMember.update({ where: { riderId: targetRiderId }, data: { role: requestedRole } });
-    await tx.rideEvent.create({
-      data: {
-        rideCode: code, riderId: targetRiderId, eventType: "ROLE_UPDATED",
-        message: `Crew role changed to ${requestedRole}`,
-        metadata: { role: requestedRole, changedBy: adminId },
-      },
+    if (requestedRole !== "member") await tx.rideMember.updateMany({
+      where: { rideCode: code, role: requestedRole, riderId: { not: targetRiderId } }, data: { role: "member" },
     });
+    await tx.rideMember.update({ where: { riderId: targetRiderId }, data: { role: requestedRole } });
+    await logEvent(tx, code, targetRiderId, "ROLE_UPDATED", `Crew role changed to ${requestedRole}`, { role: requestedRole, changedBy: adminId });
   });
   return { ride: await getRide(code) };
 }
@@ -141,58 +150,88 @@ async function assignMemberRole(rideCode, adminId, targetRiderId, requestedRole)
 async function markMemberLeft(rideCode, riderId) {
   const code = normalizeCode(rideCode);
   const member = await prisma.rideMember.findFirst({ where: { rideCode: code, riderId } });
-  if (!member) return null;
-  await prisma.$transaction([
-    prisma.rideMember.update({
-      where: { riderId },
-      data: { status: "left", online: false, lat: null, lng: null, speed: null, lastUpdate: null, leftAt: new Date(), role: "member" },
-    }),
-    prisma.rideEvent.create({
-      data: { rideCode: code, riderId, eventType: "RIDER_LEFT", message: `${member.name} left the ride` },
-    }),
-  ]);
+  if (!member || member.status === "left") return null;
+  const ride = await prisma.ride.findUnique({ where: { rideCode: code } });
+  if (ride?.adminId === riderId && ride.status !== "completed") return { error: "The Admin must end the ride or transfer Admin before leaving.", status: 409 };
+  await prisma.$transaction(async (tx) => {
+    await tx.rideMember.update({ where: { riderId }, data: { status: "left", online: false, lat: null, lng: null, speed: null, lastUpdate: null, leftAt: new Date(), role: "member" } });
+    await logEvent(tx, code, riderId, "RIDER_LEFT", `${member.name} left the ride`);
+  });
   return { ride: await getRide(code) };
 }
 
-async function updateNavigation(rideCode, adminId, navigation) {
+async function requestExit(rideCode, riderId) {
   const code = normalizeCode(rideCode);
-  const ride = await prisma.ride.findUnique({ where: { rideCode: code } });
-  if (!ride) return { error: "Ride not found.", status: 404 };
-  if (adminId !== ride.adminId) return { error: "Only the ride Admin can update navigation.", status: 403 };
-  await prisma.$transaction([
-    prisma.rideNavigation.upsert({
-      where: { rideCode: code },
-      create: { rideCode: code, ...navigation },
-      update: navigation,
-    }),
-    prisma.rideEvent.create({
-      data: {
-        rideCode: code, riderId: adminId, eventType: "NAVIGATION_SHARED",
-        message: "Admin shared a destination and route",
-        metadata: { destination: navigation.destinationName },
-      },
-    }),
-  ]);
+  const member = await prisma.rideMember.findFirst({ where: { rideCode: code, riderId, status: "riding" } });
+  if (!member) return { error: "Active crew member not found.", status: 404 };
+  if (member.isAdmin) return { error: "Admin cannot request to leave. End the ride or transfer Admin first.", status: 409 };
+  const existing = await prisma.exitRequest.findFirst({ where: { rideCode: code, riderId, status: "pending" } });
+  if (existing) return { ride: await getRide(code) };
+  await prisma.$transaction(async (tx) => {
+    await tx.exitRequest.create({ data: { rideCode: code, riderId } });
+    await logEvent(tx, code, riderId, "EXIT_REQUESTED", `${member.name} requested to leave`);
+  });
+  return { ride: await getRide(code) };
+}
+
+async function reviewExitRequest(rideCode, adminId, requestId, decision) {
+  const auth = await adminRide(rideCode, adminId);
+  if (auth.error) return auth;
+  if (!["approved", "rejected"].includes(decision)) return { error: "Invalid decision.", status: 400 };
+  const request = await prisma.exitRequest.findFirst({ where: { id: requestId, rideCode: normalizeCode(rideCode), status: "pending" } });
+  if (!request) return { error: "Pending exit request not found.", status: 404 };
+  await prisma.$transaction(async (tx) => {
+    await tx.exitRequest.update({ where: { id: requestId }, data: { status: decision, reviewedAt: new Date(), reviewedBy: adminId } });
+    if (decision === "approved") await tx.rideMember.update({ where: { riderId: request.riderId }, data: { status: "left", online: false, leftAt: new Date(), lat: null, lng: null, speed: null } });
+    await logEvent(tx, normalizeCode(rideCode), adminId, decision === "approved" ? "EXIT_APPROVED" : "EXIT_REJECTED", `Exit request ${decision}`, { requestId, riderId: request.riderId });
+  });
+  return { ride: await getRide(rideCode) };
+}
+
+async function updateNavigation(rideCode, adminId, navigation) {
+  const auth = await adminRide(rideCode, adminId);
+  if (auth.error) return auth;
+  const code = normalizeCode(rideCode);
+  await prisma.$transaction(async (tx) => {
+    await tx.rideNavigation.upsert({ where: { rideCode: code }, create: { rideCode: code, ...navigation }, update: navigation });
+    await logEvent(tx, code, adminId, "NAVIGATION_SHARED", "Admin shared a destination and route", { destination: navigation.destinationName });
+  });
+  return { ride: await getRide(code) };
+}
+
+async function createSos(rideCode, riderId, details = "") {
+  const code = normalizeCode(rideCode);
+  const member = await prisma.rideMember.findFirst({ where: { rideCode: code, riderId, status: "riding" } });
+  if (!member) return { error: "Active crew member not found.", status: 404 };
+  await prisma.rideEvent.create({
+    data: { rideCode: code, riderId, eventType: "SOS_ALERT", message: `SOS from ${member.name}`, metadata: { details: String(details).slice(0, 500), lat: member.lat, lng: member.lng } },
+  });
   return { ride: await getRide(code) };
 }
 
 async function setMemberOnline(rideCode, riderId, online) {
   const result = await prisma.rideMember.updateMany({
-    where: { rideCode: normalizeCode(rideCode), riderId, status: "riding" },
-    data: { online },
+    where: { rideCode: normalizeCode(rideCode), riderId, status: "riding" }, data: { online },
   });
   return result.count ? getRide(rideCode) : null;
 }
 
 async function updateMemberLocation(rideCode, riderId, { lat, lng, speed }) {
+  const code = normalizeCode(rideCode);
   const result = await prisma.rideMember.updateMany({
-    where: { rideCode: normalizeCode(rideCode), riderId, status: "riding" },
+    where: { rideCode: code, riderId, status: "riding" },
     data: { lat, lng, speed: speed == null ? null : speed, lastUpdate: new Date(), online: true },
   });
-  return result.count ? getRide(rideCode) : null;
+  if (!result.count) return null;
+  // Keep a low-frequency breadcrumb trail; never write every GPS packet.
+  const last = await prisma.locationHistory.findFirst({ where: { rideCode: code, riderId }, orderBy: { recordedAt: "desc" }, select: { recordedAt: true } });
+  if (!last || Date.now() - last.recordedAt.getTime() >= 30000) {
+    await prisma.locationHistory.create({ data: { rideCode: code, riderId, lat, lng, speed: speed == null ? null : speed } });
+  }
+  return getRide(code);
 }
 
 export {
-  createRide, joinRide, getRide, markMemberLeft, assignMemberRole,
-  updateNavigation, setMemberOnline, updateMemberLocation,
+  createRide, joinRide, getRide, markMemberLeft, assignMemberRole, updateNavigation,
+  setMemberOnline, updateMemberLocation, updateRideStatus, requestExit, reviewExitRequest, createSos,
 };

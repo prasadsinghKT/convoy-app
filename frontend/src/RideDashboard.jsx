@@ -365,7 +365,11 @@ export default function RideDashboard({
 
   // GENERAL
   const [notice, setNotice] = useState("");
-  const [moving, setMoving] = useState(false);
+  const [moving, setMoving] = useState(ride.status === "active");
+  const [actionLoading, setActionLoading] = useState(false);
+  const [exitLoading, setExitLoading] = useState(false);
+  const [sosAlert, setSosAlert] = useState(null);
+  const [elapsedNow, setElapsedNow] = useState(Date.now());
   const [showCrew, setShowCrew] = useState(false);
 
   // SEPARATION SIMULATION
@@ -375,6 +379,10 @@ export default function RideDashboard({
   const [separationAlert, setSeparationAlert] = useState(false);
 
   const separationStartedAt = useRef(null);
+
+  useEffect(() => { setMoving(ride.status === "active"); }, [ride.status]);
+  useEffect(() => { const timer = setInterval(() => setElapsedNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
+  useEffect(() => { if (!socket) return; const onSos = (alert) => setSosAlert(alert || { message: "A crew member needs help." }); socket.on("sos_alert", onSos); return () => socket.off("sos_alert", onSos); }, [socket]);
 
   // ADMIN PERMISSION
   const isRideAdmin =
@@ -784,26 +792,46 @@ export default function RideDashboard({
     setNotice("Simulated rider returned to the group.");
   }
 
-  // START / PAUSE RIDE - ADMIN ONLY
+  async function changeRideStatus(action) {
+    if (!isRideAdmin || actionLoading) return;
+    setActionLoading(true);
+    try {
+      const response = await fetch(API + "/api/rides/" + encodeURIComponent(ride.rideCode) + "/status", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ adminId: currentRiderId, action }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not update ride status.");
+      setMoving(data.ride.status === "active");
+      setNotice("Ride " + data.ride.status + ". Your crew has been updated.");
+    } catch (error) { setNotice(error.message); } finally { setActionLoading(false); }
+  }
   function toggleRide() {
-    if (!isRideAdmin) return;
-
-    if (!location) {
-      setNotice("Waiting for GPS location.");
-      return;
-    }
-
-    setMoving((previous) => {
-      const next = !previous;
-
-      setNotice(
-        next
-          ? "Ride started. GPS tracking is active."
-          : "Ride paused."
-      );
-
-      return next;
-    });
+    if (!location && ride.status === "waiting") { setNotice("Waiting for GPS location."); return; }
+    changeRideStatus(ride.status === "active" ? "pause" : ride.status === "paused" ? "resume" : "start");
+  }
+  async function requestToLeave() {
+    setExitLoading(true);
+    try {
+      const response = await fetch(API + "/api/rides/" + encodeURIComponent(ride.rideCode) + "/exit-requests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ riderId: currentRiderId }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not request exit.");
+      setNotice("Exit request sent to the Admin.");
+    } catch (error) { setNotice(error.message); } finally { setExitLoading(false); }
+  }
+  async function reviewExit(requestId, decision) {
+    try {
+      const response = await fetch(API + "/api/rides/" + encodeURIComponent(ride.rideCode) + "/exit-requests/" + encodeURIComponent(requestId), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ adminId: currentRiderId, decision }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not review request.");
+      setNotice("Exit request " + decision + ".");
+    } catch (error) { setNotice(error.message); }
+  }
+  async function sendSos() {
+    if (!window.confirm("Send an SOS alert to everyone in this ride?")) return;
+    try {
+      const response = await fetch(API + "/api/rides/" + encodeURIComponent(ride.rideCode) + "/sos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ riderId: currentRiderId, details: location ? "Current GPS location attached to ride event." : "GPS unavailable." }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not send SOS.");
+      setNotice("SOS alert shared with connected crew members.");
+    } catch (error) { setNotice(error.message); }
   }
 
   // LEAVE RIDE
@@ -821,7 +849,6 @@ export default function RideDashboard({
   const otherRiders = activeMembers.filter((member) => {
     return (
       member.riderId !== currentRiderId &&
-      member.online &&
       member.lat !== null &&
       member.lng !== null &&
       Number.isFinite(Number(member.lat)) &&
@@ -894,7 +921,7 @@ export default function RideDashboard({
           </div>
 
           <span className="status-pill">
-            ● {moving ? "RIDE IN PROGRESS" : "READY TO RIDE"}
+            ● {ride.status === "active" ? "RIDE IN PROGRESS" : ride.status === "paused" ? "RIDE PAUSED" : ride.status === "completed" ? "RIDE COMPLETED" : "WAITING TO START"}
           </span>
         </div>
 
@@ -906,12 +933,9 @@ export default function RideDashboard({
             Crew ({activeMembers.length})
           </button>
 
-          <button
-            className="secondary-button"
-            onClick={leaveRide}
-          >
-            Leave ride
-          </button>
+          {!isRideAdmin && <button className="secondary-button" onClick={requestToLeave} disabled={exitLoading}>{exitLoading ? "Sending..." : "Request to leave"}</button>}
+          {isRideAdmin && ride.status !== "completed" && <button className="secondary-button" onClick={() => changeRideStatus("end")} disabled={actionLoading}>End ride</button>}
+          <button className="secondary-button" onClick={leaveRide} disabled={isRideAdmin && ride.status !== "completed"} title={isRideAdmin && ride.status !== "completed" ? "End the ride before leaving" : "Leave ride"}>Leave ride</button>
         </div>
       </header>
 
@@ -1051,6 +1075,45 @@ export default function RideDashboard({
         )
       )}
 
+      {activeMembers.some((member) => member.separated) && (
+        <section className="separation-alert" role="alert">
+          <div className="alert-icon">!</div>
+          <div className="alert-content"><h2>Convoy separation detected</h2>
+            {activeMembers.filter((member) => member.separated).map((member) => (
+              <p key={member.riderId}><strong>{member.name}</strong> is {member.separationDistance || "more than 150"} m from the rider ahead. Please regroup.</p>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {sosAlert && <section className="sos-banner" role="alert"><strong>SOS ALERT</strong><span>{sosAlert.message || "A crew member needs help."}</span><button onClick={() => setSosAlert(null)}>Dismiss</button></section>}
+
+      <section className="ride-overview-strip">
+        <div><span>RIDE STATUS</span><strong>{ride.status?.toUpperCase() || "WAITING"}</strong></div>
+        <div><span>RIDE DURATION</span><strong>{ride.startedAt ? Math.floor(Math.max(0, ((ride.endedAt || elapsedNow) - ride.startedAt) / 60000)) + " min" : "Not started"}</strong></div>
+        <div><span>CREW ONLINE</span><strong>{activeMembers.filter((member) => member.online).length}/{activeMembers.length}</strong></div>
+      </section>
+
+      {(ride.exitRequests || []).some((request) => request.status === "pending" && (isRideAdmin || request.riderId === currentRiderId)) && (
+        <section className="crew-panel">
+          <h2>{isRideAdmin ? "Exit requests" : "Your exit request"}</h2>
+          {(ride.exitRequests || []).filter((request) => request.status === "pending" && (isRideAdmin || request.riderId === currentRiderId)).map((request) => (
+            <div className="exit-request-item" key={request.id}>
+              <div><strong>{activeMembers.find((member) => member.riderId === request.riderId)?.name || "Crew member"}</strong><p>Requested {new Date(request.requestedAt).toLocaleString()}</p></div>
+              {isRideAdmin ? <div className="control-buttons"><button className="approve-button" onClick={() => reviewExit(request.id, "approved")}>Approve</button><button className="reject-button" onClick={() => reviewExit(request.id, "rejected")}>Reject</button></div> : <span>Waiting for Admin approval</span>}
+            </div>
+          ))}
+        </section>
+      )}
+
+      <section className="crew-panel">
+        <div className="section-heading"><h2>Ride activity</h2><span>Latest events</span></div>
+        {(ride.events || []).slice(0, 8).map((event) => (
+          <div className="activity-row" key={event.id}><span className="activity-dot" /><div><strong>{event.message}</strong><small>{new Date(event.createdAt).toLocaleString()}</small></div></div>
+        ))}
+        {(!ride.events || ride.events.length === 0) && <p>No activity recorded yet.</p>}
+      </section>
+
       {/* MAP */}
       <section className="nav-map-card">
         <div className="map-topbar">
@@ -1147,7 +1210,7 @@ export default function RideDashboard({
                 {getMemberRole(member)}
                 {member.isAdmin ? " · Admin" : ""}
                 <br />
-                <span>Live location</span>
+                <span>{member.online ? "Live location" : "Last known location · offline"}</span>
                 <br />
                 {member.lastUpdate
                   ? `Updated ${new Date(member.lastUpdate).toLocaleTimeString()}`
@@ -1240,7 +1303,7 @@ export default function RideDashboard({
           borderTop: "1px solid #e5e7eb",
         }}>
           <strong>{otherRiders.length}</strong>{" "}
-          other rider(s) sharing GPS location
+          other rider(s) with a location update
         </div>
       </section>
 
@@ -1357,8 +1420,9 @@ export default function RideDashboard({
             <button
               className={moving ? "pause-ride" : "start-ride"}
               onClick={toggleRide}
+              disabled={actionLoading || ride.status === "completed"}
             >
-              {moving ? "Ⅱ Pause ride" : "▶ Start ride"}
+              {actionLoading ? "Updating..." : ride.status === "active" ? "Ⅱ Pause ride" : ride.status === "paused" ? "▶ Resume ride" : ride.status === "completed" ? "Ride completed" : "▶ Start ride"}
             </button>
           ) : (
             <div
@@ -1372,7 +1436,7 @@ export default function RideDashboard({
                 textAlign: "center",
               }}
             >
-              Waiting for Admin to start the ride
+              {ride.status === "active" ? "Ride is live — stay with your convoy" : ride.status === "paused" ? "Ride paused by Admin" : ride.status === "completed" ? "This ride has ended" : "Waiting for Admin to start the ride"}
             </div>
           )}
 
@@ -1392,16 +1456,7 @@ export default function RideDashboard({
             ◎ Recenter
           </button>
 
-          <button
-            className="emergency-button"
-            onClick={() =>
-              setNotice(
-                "SOS demo only. No emergency message was sent."
-              )
-            }
-          >
-            SOS
-          </button>
+          <button className="emergency-button" onClick={sendSos}>SOS</button>
         </div>
 
         <p>GPS enabled · Live crew connected</p>

@@ -849,7 +849,6 @@ export default function RideDashboard({
   const otherRiders = activeMembers.filter((member) => {
     return (
       member.riderId !== currentRiderId &&
-      member.online &&
       member.lat !== null &&
       member.lng !== null &&
       Number.isFinite(Number(member.lat)) &&
@@ -1211,7 +1210,7 @@ export default function RideDashboard({
                 {getMemberRole(member)}
                 {member.isAdmin ? " · Admin" : ""}
                 <br />
-                <span>Live location</span>
+                <span>{member.online ? "Live location" : "Last known location · offline"}</span>
                 <br />
                 {member.lastUpdate
                   ? `Updated ${new Date(member.lastUpdate).toLocaleTimeString()}`
@@ -1304,7 +1303,7 @@ export default function RideDashboard({
           borderTop: "1px solid #e5e7eb",
         }}>
           <strong>{otherRiders.length}</strong>{" "}
-          other rider(s) sharing GPS location
+          other rider(s) with a location update
         </div>
       </section>
 

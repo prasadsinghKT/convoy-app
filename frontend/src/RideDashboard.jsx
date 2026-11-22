@@ -382,7 +382,14 @@ export default function RideDashboard({
 
   useEffect(() => { setMoving(ride.status === "active"); }, [ride.status]);
   useEffect(() => { const timer = setInterval(() => setElapsedNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
-  useEffect(() => { if (!socket) return; const onSos = (alert) => setSosAlert(alert || { message: "A crew member needs help." }); socket.on("sos_alert", onSos); return () => socket.off("sos_alert", onSos); }, [socket]);
+  useEffect(() => {
+    if (!socket) return;
+    const onSos = (alert) => setSosAlert(alert || { message: "A crew member needs help." });
+    const onRideNotification = (notification) => { if (notification?.message) setNotice(notification.message); };
+    socket.on("sos_alert", onSos);
+    socket.on("ride_notification", onRideNotification);
+    return () => { socket.off("sos_alert", onSos); socket.off("ride_notification", onRideNotification); };
+  }, [socket]);
 
   // ADMIN PERMISSION
   const isRideAdmin =

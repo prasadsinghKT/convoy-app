@@ -5,9 +5,20 @@ import "./App.css";
 
 const API = "http://localhost:4000";
 const RIDE_SESSION_KEY = "convoy.activeRide";
+const AUTH_TOKEN_KEY = "convoy.authToken";
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
 
 export default function App() {
   const [mode, setMode] = useState(null);
+  const [authMode, setAuthMode] = useState(null);
+  const [account, setAccount] = useState(null);
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authName, setAuthName] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [emergencyContactName, setEmergencyContactName] = useState("");
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState("");
+  const [accountRides, setAccountRides] = useState([]);
 
   const [riderName, setRiderName] = useState("");
   const [rideName, setRideName] = useState("Weekend Ride");
@@ -24,6 +35,98 @@ export default function App() {
   const [isRestoring, setIsRestoring] = useState(true);
 
   const socketRef = useRef(null);
+
+
+  useEffect(() => {
+    const token = sessionStorage.getItem(AUTH_TOKEN_KEY);
+    if (!token) return;
+    fetch(`${API}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(async (response) => { if (!response.ok) throw new Error("Session expired"); return response.json(); })
+      .then(({ user }) => {
+        setAccount(user); setRiderName(user.name || "");
+        setEmergencyContactName(user.emergencyContactName || "");
+        setEmergencyContactPhone(user.emergencyContactPhone || "");
+      })
+      .catch(() => sessionStorage.removeItem(AUTH_TOKEN_KEY));
+  }, []);
+
+  useEffect(() => {
+    if (authMode !== "profile" || !account) return;
+    const token = sessionStorage.getItem(AUTH_TOKEN_KEY);
+    fetch(`${API}/api/auth/rides`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((response) => response.ok ? response.json() : { rides: [] })
+      .then((data) => setAccountRides(data.rides || []))
+      .catch(() => setAccountRides([]));
+  }, [authMode, account]);
+
+  useEffect(() => {
+    if (!["login", "register"].includes(authMode) || !GOOGLE_CLIENT_ID) return;
+    let script = document.querySelector('script[data-google-identity="true"]');
+    const initialize = () => {
+      if (!window.google?.accounts?.id) return;
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: async ({ credential }) => {
+          setAuthBusy(true);
+          try {
+            const response = await fetch(`${API}/api/auth/google`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ credential }) });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || "Google sign-in failed.");
+            acceptAccount(data);
+          } catch (error) { setError(error.message); }
+          finally { setAuthBusy(false); }
+        },
+      });
+      const button = document.getElementById("google-signin-button");
+      if (button) window.google.accounts.id.renderButton(button, { theme: "outline", size: "large", shape: "pill", text: "continue_with", width: 300 });
+    };
+    if (script) { initialize(); return; }
+    script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true; script.defer = true; script.dataset.googleIdentity = "true";
+    script.onload = initialize; document.head.appendChild(script);
+  }, [authMode]);
+
+  function acceptAccount(data) {
+    sessionStorage.setItem(AUTH_TOKEN_KEY, data.token);
+    setAccount(data.user); setRiderName(data.user.name || "");
+    setEmergencyContactName(data.user.emergencyContactName || "");
+    setEmergencyContactPhone(data.user.emergencyContactPhone || "");
+    setAuthMode(null); setAuthPassword(""); setError("");
+  }
+
+  async function handleAccountSubmit(event) {
+    event.preventDefault(); setError(""); setAuthBusy(true);
+    try {
+      const response = await fetch(`${API}/api/auth/${authMode}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: authEmail, password: authPassword, name: authName }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not authenticate.");
+      acceptAccount(data);
+    } catch (error) { setError(error.message); }
+    finally { setAuthBusy(false); }
+  }
+
+  async function saveEmergencyContact(event) {
+    event.preventDefault(); setAuthBusy(true);
+    try {
+      const token = sessionStorage.getItem(AUTH_TOKEN_KEY);
+      const response = await fetch(`${API}/api/auth/emergency-contact`, {
+        method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ emergencyContactName, emergencyContactPhone }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save contact.");
+      setAccount(data.user); setAuthMode(null); setError("Emergency contact saved.");
+    } catch (error) { setError(error.message); }
+    finally { setAuthBusy(false); }
+  }
+
+  function signOut() {
+    sessionStorage.removeItem(AUTH_TOKEN_KEY); setAccount(null); setAuthMode(null); setError("");
+  }
 
   // RESTORE THE ACTIVE RIDE AFTER A PAGE REFRESH.
   useEffect(() => {
@@ -94,6 +197,7 @@ export default function App() {
 
     const connection = io(API, {
       transports: ["websocket", "polling"],
+      auth: { token: sessionStorage.getItem(AUTH_TOKEN_KEY) || "" },
     });
 
     socketRef.current = connection;
@@ -151,6 +255,7 @@ export default function App() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...(sessionStorage.getItem(AUTH_TOKEN_KEY) ? { Authorization: `Bearer ${sessionStorage.getItem(AUTH_TOKEN_KEY)}` } : {}),
         },
         body: JSON.stringify({
           name: rideName.trim() || "Weekend Ride",
@@ -213,6 +318,7 @@ export default function App() {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            ...(sessionStorage.getItem(AUTH_TOKEN_KEY) ? { Authorization: `Bearer ${sessionStorage.getItem(AUTH_TOKEN_KEY)}` } : {}),
           },
           body: JSON.stringify({
             riderName: riderName.trim(),
@@ -307,16 +413,51 @@ export default function App() {
           CONVOY
         </div>
 
-        <button
-          className="nav-button"
-          onClick={() => {
-            setMode("create");
-            setError("");
-          }}
-        >
-          Start a Ride →
-        </button>
+        <div className="nav-actions">
+          {account ? <><button className="account-chip" onClick={() => setAuthMode("profile")}>{account.name}</button><button className="nav-button" onClick={signOut}>Sign out</button></> : <button className="account-link" onClick={() => setAuthMode("login")}>Sign in</button>}
+          <button className="nav-button" onClick={() => { setMode("create"); setError(""); }}>Start a Ride →</button>
+        </div>
       </nav>
+
+
+      {authMode && (
+        <div className="account-modal-backdrop">
+          <section className="account-modal">
+            <button className="close-button" onClick={() => { setAuthMode(null); setError(""); }}>×</button>
+            {authMode === "profile" ? <>
+              <h2>Your CONVOY account</h2><p>{account?.email}</p>
+              <div className="account-history">
+                <h3>Recent rides</h3>
+                {accountRides.length ? accountRides.map((ride) => <div className="account-history-row" key={ride.rideCode}>
+                  <div><strong>{ride.name}</strong><small>{ride.destination || "Destination not set"} · {ride.role}</small></div>
+                  <span>{ride.status}</span>
+                </div>) : <p>Your account-linked rides will appear here.</p>}
+              </div>
+              <form onSubmit={saveEmergencyContact}>
+                <label>Emergency contact name</label>
+                <input value={emergencyContactName} onChange={(event) => setEmergencyContactName(event.target.value)} placeholder="Contact person" />
+                <label>Emergency contact phone</label>
+                <input value={emergencyContactPhone} onChange={(event) => setEmergencyContactPhone(event.target.value)} placeholder="+91..." />
+                <button className="submit-button" disabled={authBusy}>{authBusy ? "Saving..." : "Save contact"}</button>
+              </form>
+            </> : <>
+              <h2>{authMode === "register" ? "Create your account" : "Welcome back"}</h2>
+              <p>Sign in to link your rides and crew history to your account.</p>
+              <div id="google-signin-button" className="google-signin-button" />
+              {!GOOGLE_CLIENT_ID && <p className="google-setup-note">Google sign-in will appear once the Google client ID is configured.</p>}
+              <div className="auth-divider"><span>OR CONTINUE WITH EMAIL</span></div>
+              <form onSubmit={handleAccountSubmit}>
+                {authMode === "register" && <><label>Your name</label><input value={authName} onChange={(event) => setAuthName(event.target.value)} autoComplete="name" required /></>}
+                <label>Email address</label><input type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} autoComplete="email" required />
+                <label>Password</label><input type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} minLength={8} autoComplete={authMode === "register" ? "new-password" : "current-password"} required />
+                <button className="submit-button" disabled={authBusy}>{authBusy ? "Please wait..." : authMode === "register" ? "Create account" : "Sign in"}</button>
+              </form>
+              <button className="auth-switch" onClick={() => { setAuthMode(authMode === "register" ? "login" : "register"); setError(""); }}>{authMode === "register" ? "Already have an account? Sign in" : "New to CONVOY? Create an account"}</button>
+            </>}
+            {error && <p className="entry-error">{error}</p>}
+          </section>
+        </div>
+      )}
 
       <div className="container">
         <section className="hero">

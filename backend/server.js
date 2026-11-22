@@ -97,7 +97,7 @@ app.get("/api/rides/:code", async (req, res) => {
 app.put("/api/rides/:code/status", async (req, res) => {
   try {
     const { adminId, action } = req.body || {};
-    const result = await updateRideStatus(req.params.code, adminId, action);
+    const result = await updateRideStatus(req.params.code, adminId, action, req.auth?.sub || null);
     if (result.error) return res.status(result.status).json({ error: result.error });
     broadcastRide(result.ride);
     io.to(result.ride.rideCode).emit("ride_notification", { type: "status", status: result.ride.status, message: `Ride ${action === "end" ? "ended" : action === "pause" ? "paused" : action === "resume" ? "resumed" : "started"} by Admin` });
@@ -106,13 +106,13 @@ app.put("/api/rides/:code/status", async (req, res) => {
 });
 
 app.post("/api/rides/:code/exit-requests", async (req, res) => {
-  try { return handleResult(res, await requestExit(req.params.code, req.body?.riderId)); }
+  try { return handleResult(res, await requestExit(req.params.code, req.body?.riderId, req.auth?.sub || null)); }
   catch (error) { console.error("Exit request:", error); return res.status(500).json({ error: "Could not create exit request." }); }
 });
 
 app.put("/api/rides/:code/exit-requests/:requestId", async (req, res) => {
   try {
-    const result = await reviewExitRequest(req.params.code, req.body?.adminId, req.params.requestId, req.body?.decision);
+    const result = await reviewExitRequest(req.params.code, req.body?.adminId, req.params.requestId, req.body?.decision, req.auth?.sub || null);
     if (result.error) return res.status(result.status).json({ error: result.error });
     broadcastRide(result.ride);
     io.to(result.ride.rideCode).emit("ride_notification", { type: "exit", message: `An exit request was ${req.body.decision}.` });
@@ -122,7 +122,7 @@ app.put("/api/rides/:code/exit-requests/:requestId", async (req, res) => {
 
 app.post("/api/rides/:code/sos", async (req, res) => {
   try {
-    const result = await createSos(req.params.code, req.body?.riderId, req.body?.details);
+    const result = await createSos(req.params.code, req.body?.riderId, req.body?.details, req.auth?.sub || null);
     if (result.error) return res.status(result.status).json({ error: result.error });
     broadcastRide(result.ride);
     const alert = result.ride.events?.find((event) => event.eventType === "SOS_ALERT");
@@ -145,7 +145,7 @@ app.put("/api/rides/:code/navigation", async (req, res) => {
       route: route.map((point) => [Number(point[0]), Number(point[1])]),
       distance: Number.isFinite(Number(distance)) ? Number(distance) : null,
       duration: Number.isFinite(Number(duration)) ? Number(duration) : null,
-    });
+    }, req.auth?.sub || null);
     if (result.error) return res.status(result.status).json({ error: result.error });
     broadcastRide(result.ride);
     return res.json({ success: true, message: "Navigation shared with the convoy.", ride: result.ride });
@@ -154,7 +154,7 @@ app.put("/api/rides/:code/navigation", async (req, res) => {
 
 app.put("/api/rides/:code/members/:riderId/role", async (req, res) => {
   try {
-    const result = await assignMemberRole(req.params.code, req.body?.adminId, req.params.riderId, req.body?.role);
+    const result = await assignMemberRole(req.params.code, req.body?.adminId, req.params.riderId, req.body?.role, req.auth?.sub || null);
     if (result.error) return res.status(result.status).json({ error: result.error });
     broadcastRide(result.ride);
     return res.json({ success: true, message: "Crew role updated.", ride: result.ride });

@@ -201,10 +201,20 @@ async function updateNavigation(rideCode, adminId, navigation) {
 
 async function createSos(rideCode, riderId, details = "") {
   const code = normalizeCode(rideCode);
-  const member = await prisma.rideMember.findFirst({ where: { rideCode: code, riderId, status: "riding" } });
+  const member = await prisma.rideMember.findFirst({
+    where: { rideCode: code, riderId, status: "riding" },
+    include: { user: { select: { emergencyContactName: true, emergencyContactPhone: true } } },
+  });
   if (!member) return { error: "Active crew member not found.", status: 404 };
   await prisma.rideEvent.create({
-    data: { rideCode: code, riderId, eventType: "SOS_ALERT", message: `SOS from ${member.name}`, metadata: { details: String(details).slice(0, 500), lat: member.lat, lng: member.lng } },
+    data: {
+      rideCode: code, riderId, eventType: "SOS_ALERT", message: `SOS from ${member.name}`,
+      metadata: {
+        details: String(details).slice(0, 500), lat: member.lat, lng: member.lng,
+        emergencyContactName: member.user?.emergencyContactName || null,
+        emergencyContactPhone: member.user?.emergencyContactPhone || null,
+      },
+    },
   });
   return { ride: await getRide(code) };
 }

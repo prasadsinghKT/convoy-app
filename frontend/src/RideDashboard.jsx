@@ -1,0 +1,1411 @@
+
+import { useEffect, useState, useRef } from "react";
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  Popup,
+  Polyline,
+  useMap,
+} from "react-leaflet";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import "./RideDashboard.css";
+
+const API = "http://localhost:4000";
+
+// GPS LOCATION
+function useCurrentLocation() {
+  const [location, setLocation] = useState(null);
+  const [gpsStatus, setGpsStatus] = useState("Waiting for GPS");
+  const [gpsError, setGpsError] = useState("");
+
+  useEffect(() => {
+    if (!navigator.geolocation) {
+      setGpsStatus("GPS not supported");
+      setGpsError("Your browser does not support GPS.");
+      return;
+    }
+
+    let watchId;
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocation({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+          speed: position.coords.speed,
+        });
+
+        setGpsStatus("GPS tracking active");
+        setGpsError("");
+
+        watchId = navigator.geolocation.watchPosition(
+          (updatedPosition) => {
+            setLocation({
+              lat: updatedPosition.coords.latitude,
+              lng: updatedPosition.coords.longitude,
+              accuracy: updatedPosition.coords.accuracy,
+              speed: updatedPosition.coords.speed,
+            });
+
+            setGpsStatus("GPS tracking active");
+            setGpsError("");
+          },
+          (error) => {
+            setGpsStatus("GPS unavailable");
+            setGpsError(error.message);
+          },
+          {
+            enableHighAccuracy: true,
+            maximumAge: 0,
+            timeout: 20000,
+          }
+        );
+      },
+      (error) => {
+        setGpsStatus("Location permission required");
+        setGpsError(error.message);
+      },
+      {
+        enableHighAccuracy: true,
+        maximumAge: 0,
+        timeout: 20000,
+      }
+    );
+
+    return () => {
+      if (watchId !== undefined) {
+        navigator.geolocation.clearWatch(watchId);
+      }
+    };
+  }, []);
+
+  return { location, gpsStatus, gpsError };
+}
+
+// HAVERSINE DISTANCE
+function calculateDistance(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const toRad = (value) => (value * Math.PI) / 180;
+
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) *
+      Math.cos(toRad(lat2)) *
+      Math.sin(dLon / 2) ** 2;
+
+  return (
+    2 *
+    R *
+    Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+  );
+}
+
+// MAP CONTROLLER
+function MapController({
+  location,
+  follow,
+  recenterRequest,
+  route,
+}) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (location && follow) {
+      map.setView(
+        [location.lat, location.lng],
+        17,
+        { animate: true }
+      );
+    }
+  }, [location, follow, map]);
+
+  useEffect(() => {
+    if (location && recenterRequest > 0) {
+      map.flyTo(
+        [location.lat, location.lng],
+        17,
+        { animate: true, duration: 1 }
+      );
+    }
+  }, [recenterRequest, location, map]);
+
+  useEffect(() => {
+    if (route && route.length > 1) {
+      map.fitBounds(route, {
+        padding: [40, 40],
+        maxZoom: 16,
+      });
+    }
+  }, [route, map]);
+
+  return null;
+}
+
+// CURRENT RIDER GPS MARKER
+const currentLocationIcon = L.divIcon({
+  className: "convoy-marker",
+  html: `
+    <div class="gps-marker">
+      <div class="gps-marker-dot"></div>
+    </div>
+  `,
+  iconSize: [30, 30],
+  iconAnchor: [15, 15],
+});
+
+// OTHER RIDERS' MARKER
+function createCrewIcon(isAdmin, role) {
+  const color = isAdmin
+    ? "#dc8b27"
+    : role === "leader"
+      ? "#2563eb"
+      : role === "tailEnder"
+        ? "#7c3aed"
+        : "#315c3c";
+
+  return L.divIcon({
+    className: "crew-map-marker",
+    html: `
+      <div style="
+        width: 34px;
+        height: 34px;
+        border-radius: 50% 50% 50% 0;
+        transform: rotate(-45deg);
+        background: ${color};
+        border: 3px solid white;
+        box-shadow: 0 2px 8px rgba(0,0,0,.35);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      ">
+        <div style="
+          width: 9px;
+          height: 9px;
+          background: white;
+          border-radius: 50%;
+        "></div>
+      </div>
+    `,
+    iconSize: [34, 34],
+    iconAnchor: [17, 34],
+  });
+}
+
+// SEPARATION COUNTDOWN
+function SeparationTimer({ distance, elapsed, alert }) {
+  const remaining = Math.max(15 - elapsed, 0);
+  const circumference = 2 * Math.PI * 47;
+  const progress = remaining / 15;
+  const color = alert ? "#dc2626" : "#ea580c";
+
+  return (
+    <section
+      className={`separation-countdown-card ${
+        alert ? "separation-critical" : "separation-warning"
+      }`}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        flexWrap: "wrap",
+        gap: 18,
+        padding: 20,
+        margin: "14px 0",
+        borderRadius: 18,
+        border: `1px solid ${alert ? "#fecaca" : "#fed7aa"}`,
+        background: alert ? "#fff1f2" : "#fff7ed",
+        color: alert ? "#991b1b" : "#9a3412",
+        boxShadow: alert
+          ? "0 8px 28px rgba(220,38,38,.16)"
+          : "0 8px 24px rgba(234,88,12,.10)",
+      }}
+    >
+      <style>{`
+        @keyframes convoyPulse {
+          0%, 100% {
+            box-shadow: 0 0 0 0 rgba(220,38,38,.22);
+          }
+          50% {
+            box-shadow: 0 0 0 10px rgba(220,38,38,0);
+          }
+        }
+        .separation-critical {
+          animation: convoyPulse 1.5s infinite;
+        }
+      `}</style>
+
+      <div style={{ minWidth: 180, flex: "1 1 220px" }}>
+        <div style={{
+          fontSize: 12,
+          fontWeight: 800,
+          letterSpacing: "1.5px",
+          marginBottom: 7,
+        }}>
+          {alert ? "⚠ RIDER SEPARATED" : "⚠ RIDER FALLING BEHIND"}
+        </div>
+
+        <div style={{ fontSize: 14 }}>
+          {alert
+            ? "Separation limit reached. Regroup with your convoy."
+            : "A crew member is outside the 150 m safety distance."}
+        </div>
+
+        <div style={{ fontSize: 14, fontWeight: 800, marginTop: 10 }}>
+          Distance from convoy: {distance} m
+        </div>
+      </div>
+
+      <div style={{
+        width: 112,
+        height: 112,
+        flex: "0 0 112px",
+        position: "relative",
+        display: "grid",
+        placeItems: "center",
+      }}>
+        <svg width="112" height="112" viewBox="0 0 112 112">
+          <circle
+            cx="56"
+            cy="56"
+            r="47"
+            fill="none"
+            stroke={alert ? "#fecaca" : "#fed7aa"}
+            strokeWidth="9"
+          />
+
+          <circle
+            cx="56"
+            cy="56"
+            r="47"
+            fill="none"
+            stroke={color}
+            strokeWidth="9"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={circumference * (1 - progress)}
+            transform="rotate(-90 56 56)"
+            style={{ transition: "stroke-dashoffset .25s linear" }}
+          />
+        </svg>
+
+        <div style={{
+          position: "absolute",
+          textAlign: "center",
+        }}>
+          <div style={{
+            fontSize: 30,
+            fontWeight: 800,
+            lineHeight: 1,
+            fontVariantNumeric: "tabular-nums",
+          }}>
+            {alert ? 0 : remaining}
+          </div>
+          <div style={{
+            fontSize: 10,
+            fontWeight: 800,
+            letterSpacing: 1,
+            marginTop: 5,
+          }}>
+            SEC LEFT
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// MAIN DASHBOARD
+export default function RideDashboard({
+  ride,
+  onLeave,
+  currentRiderId,
+  socket,
+}) {
+  const { location, gpsStatus, gpsError } = useCurrentLocation();
+
+  const [follow, setFollow] = useState(true);
+  const [recenterRequest, setRecenterRequest] = useState(0);
+
+  // DESTINATION
+  const [destination, setDestination] = useState("");
+  const [destinationName, setDestinationName] = useState("");
+  const [suggestions, setSuggestions] = useState([]);
+  const [selectedDestination, setSelectedDestination] = useState(null);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+
+  // ROUTE
+  const [route, setRoute] = useState(null);
+  const [distance, setDistance] = useState(null);
+  const [duration, setDuration] = useState(null);
+  const [routeLoading, setRouteLoading] = useState(false);
+
+  // RECEIVE SHARED NAVIGATION FROM THE BACKEND
+  useEffect(() => {
+    const navigation = ride.navigation;
+    if (!navigation) return;
+
+    setRoute(navigation.route || null);
+    setDistance(navigation.distance ?? null);
+    setDuration(navigation.duration ?? null);
+    setDestination(navigation.destination || "");
+    setDestinationName(navigation.destinationName || "");
+    setSelectedDestination({
+      lat: navigation.destinationLat,
+      lng: navigation.destinationLng,
+      name: navigation.destinationName || navigation.destination,
+    });
+    setFollow(false);
+  }, [ride.navigation]);
+
+  // GENERAL
+  const [notice, setNotice] = useState("");
+  const [moving, setMoving] = useState(false);
+  const [showCrew, setShowCrew] = useState(false);
+
+  // SEPARATION SIMULATION
+  const [simulatedRiderLocation, setSimulatedRiderLocation] = useState(null);
+  const [separationDistance, setSeparationDistance] = useState(null);
+  const [separationTimer, setSeparationTimer] = useState(0);
+  const [separationAlert, setSeparationAlert] = useState(false);
+
+  const separationStartedAt = useRef(null);
+
+  // ADMIN PERMISSION
+  const isRideAdmin =
+    currentRiderId === (ride.adminId || ride.creatorId);
+
+  // CREW DATA
+  const activeMembers = (ride.members || []).filter(
+    (member) => member.status !== "left"
+  );
+
+  function getMemberRole(member) {
+    if (member.role === "leader") return "Leader";
+    if (member.role === "tailEnder") return "Tail Ender";
+    return "Member";
+  }
+
+  // SEND LOCATION TO BACKEND
+  useEffect(() => {
+    if (!socket || !location) return;
+
+    const sendLocation = () => {
+      if (!socket.connected) return;
+
+      socket.emit("location_update", {
+        lat: location.lat,
+        lng: location.lng,
+        speed: location.speed,
+      });
+    };
+
+    sendLocation();
+    socket.on("connect", sendLocation);
+
+    return () => {
+      socket.off("connect", sendLocation);
+    };
+  }, [socket, location]);
+
+  // ADMIN ROLE MANAGEMENT
+  async function updateMemberRole(member, role) {
+    if (!isRideAdmin) return;
+
+    try {
+      const response = await fetch(
+        `${API}/api/rides/${encodeURIComponent(
+          ride.rideCode
+        )}/members/${encodeURIComponent(member.riderId)}/role`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            adminId: currentRiderId,
+            role,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Could not update rider role.");
+      }
+
+      setNotice(data.message || "Crew role updated.");
+    } catch (error) {
+      setNotice(error.message || "Could not update rider role.");
+    }
+  }
+
+  // LIVE DESTINATION SUGGESTIONS - ADMIN ONLY
+  useEffect(() => {
+    if (!isRideAdmin) return;
+
+    const query = destination.trim();
+
+    if (query.length < 2 || selectedDestination) {
+      setSuggestions([]);
+      setShowSuggestions(false);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(
+          `https://photon.komoot.io/api/?q=${encodeURIComponent(
+            query
+          )}&limit=5&lang=en`,
+          { signal: controller.signal }
+        );
+
+        if (!response.ok) {
+          throw new Error("Location search failed.");
+        }
+
+        const data = await response.json();
+
+        const places = (data.features || [])
+          .map((feature) => {
+            const properties = feature.properties || {};
+            const coordinates = feature.geometry?.coordinates || [];
+
+            return {
+              name:
+                properties.name ||
+                properties.city ||
+                properties.street ||
+                "Unnamed place",
+
+              address: [
+                properties.street,
+                properties.city,
+                properties.state,
+                properties.country,
+              ]
+                .filter(Boolean)
+                .filter(
+                  (value, index, values) =>
+                    values.indexOf(value) === index
+                )
+                .join(", "),
+
+              lat: Number(coordinates[1]),
+              lng: Number(coordinates[0]),
+            };
+          })
+          .filter(
+            (place) =>
+              Number.isFinite(place.lat) &&
+              Number.isFinite(place.lng)
+          );
+
+        setSuggestions(places);
+        setShowSuggestions(places.length > 0);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Location suggestions:", error);
+          setSuggestions([]);
+          setShowSuggestions(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [destination, selectedDestination, isRideAdmin]);
+
+  function selectDestination(place) {
+    if (!isRideAdmin) return;
+
+    setDestination(place.name);
+    setSelectedDestination(place);
+    setSuggestions([]);
+    setShowSuggestions(false);
+  }
+
+  // RECENTER MAP
+  function recenterMap() {
+    if (!location) {
+      setNotice("Waiting for your GPS location.");
+      return;
+    }
+
+    setFollow(true);
+    setRecenterRequest((previous) => previous + 1);
+    setNotice("Map recentered on your current location.");
+  }
+
+  // DESTINATION SEARCH AND ROUTE - ADMIN ONLY
+  async function searchDestination(e) {
+    e.preventDefault();
+
+    if (!isRideAdmin) return;
+
+    if (!location) {
+      setNotice("Wait until your GPS location is available.");
+      return;
+    }
+
+    if (!destination.trim()) {
+      setNotice("Enter a destination.");
+      return;
+    }
+
+    setRouteLoading(true);
+    setNotice("Searching for destination...");
+
+    try {
+      let destinationResult;
+
+      if (selectedDestination) {
+        destinationResult = {
+          lat: selectedDestination.lat,
+          lon: selectedDestination.lng,
+          display_name: [
+            selectedDestination.name,
+            selectedDestination.address,
+          ].filter(Boolean).join(", "),
+        };
+      } else {
+        const searchUrl =
+          `https://photon.komoot.io/api/?q=${encodeURIComponent(
+            destination.trim()
+          )}&limit=1&lang=en`;
+
+        const searchResponse = await fetch(searchUrl);
+
+        if (!searchResponse.ok) {
+          throw new Error("Destination search failed.");
+        }
+
+        const searchResults = await searchResponse.json();
+        const firstFeature = searchResults.features?.[0];
+
+        if (!firstFeature) {
+          throw new Error("Destination not found.");
+        }
+
+        destinationResult = {
+          lat: firstFeature.geometry.coordinates[1],
+          lon: firstFeature.geometry.coordinates[0],
+          display_name: [
+            firstFeature.properties.name,
+            firstFeature.properties.city,
+            firstFeature.properties.state,
+            firstFeature.properties.country,
+          ].filter(Boolean).join(", "),
+        };
+      }
+
+      const destinationLat = Number(destinationResult.lat);
+      const destinationLng = Number(destinationResult.lon);
+
+      setDestinationName(destinationResult.display_name);
+
+      const routeUrl =
+        `https://router.project-osrm.org/route/v1/driving/` +
+        `${location.lng},${location.lat};` +
+        `${destinationLng},${destinationLat}` +
+        `?overview=full&geometries=geojson`;
+
+      const routeResponse = await fetch(routeUrl);
+
+      if (!routeResponse.ok) {
+        throw new Error("Route calculation failed.");
+      }
+
+      const routeData = await routeResponse.json();
+
+      if (routeData.code !== "Ok" || !routeData.routes?.length) {
+        throw new Error("No driving route found.");
+      }
+
+      const selectedRoute = routeData.routes[0];
+
+      const routeCoordinates =
+        selectedRoute.geometry.coordinates.map(
+          ([lng, lat]) => [lat, lng]
+        );
+
+      const calculatedDistance = (
+        selectedRoute.distance / 1000
+      ).toFixed(1);
+
+      const calculatedDuration = Math.ceil(
+        selectedRoute.duration / 60
+      );
+
+      // Update Admin's map immediately.
+      setRoute(routeCoordinates);
+      setDistance(calculatedDistance);
+      setDuration(calculatedDuration);
+      setFollow(false);
+
+      // SHARE ROUTE WITH ALL CREW MEMBERS
+      const navigationResponse = await fetch(
+        `${API}/api/rides/${encodeURIComponent(
+          ride.rideCode
+        )}/navigation`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            adminId: currentRiderId,
+            destination,
+            destinationName: destinationResult.display_name,
+            destinationLat,
+            destinationLng,
+            route: routeCoordinates,
+            distance: calculatedDistance,
+            duration: calculatedDuration,
+          }),
+        }
+      );
+
+      const navigationData = await navigationResponse.json();
+
+      if (!navigationResponse.ok) {
+        throw new Error(
+          navigationData.error ||
+            "Could not share navigation with the crew."
+        );
+      }
+
+      setNotice("Route calculated and shared with your convoy!");
+    } catch (error) {
+      setNotice(error.message || "Unable to calculate route.");
+      setRoute(null);
+      setDistance(null);
+      setDuration(null);
+    } finally {
+      setRouteLoading(false);
+    }
+  }
+
+  // SEPARATION DETECTION - DEMO SIMULATION
+  useEffect(() => {
+    if (!location || !simulatedRiderLocation) {
+      separationStartedAt.current = null;
+      setSeparationDistance(null);
+      setSeparationTimer(0);
+      setSeparationAlert(false);
+      return;
+    }
+
+    const distanceBetweenRiders = calculateDistance(
+      location.lat,
+      location.lng,
+      simulatedRiderLocation.lat,
+      simulatedRiderLocation.lng
+    );
+
+    setSeparationDistance(Math.round(distanceBetweenRiders));
+
+    if (distanceBetweenRiders <= 150) {
+      separationStartedAt.current = null;
+      setSeparationTimer(0);
+      setSeparationAlert(false);
+      return;
+    }
+
+    if (separationStartedAt.current === null) {
+      separationStartedAt.current = Date.now();
+    }
+
+    const interval = setInterval(() => {
+      const elapsed = Math.floor(
+        (Date.now() - separationStartedAt.current) / 1000
+      );
+
+      setSeparationTimer(elapsed);
+
+      if (elapsed >= 15) {
+        setSeparationAlert(true);
+      }
+    }, 250);
+
+    return () => clearInterval(interval);
+  }, [location, simulatedRiderLocation]);
+
+  // SIMULATE SEPARATION
+  function simulateSeparation() {
+    if (!location) {
+      setNotice("Waiting for GPS location.");
+      return;
+    }
+
+    if (simulatedRiderLocation) {
+      setSimulatedRiderLocation(null);
+      separationStartedAt.current = null;
+      setSeparationDistance(null);
+      setSeparationTimer(0);
+      setSeparationAlert(false);
+      setNotice("Separation simulation stopped.");
+      return;
+    }
+
+    setSimulatedRiderLocation({
+      lat: location.lat + 0.002,
+      lng: location.lng,
+    });
+
+    separationStartedAt.current = null;
+    setSeparationTimer(0);
+    setSeparationAlert(false);
+    setNotice("Simulated Rider B moved beyond 150 metres.");
+  }
+
+  function bringRiderBack() {
+    if (!location) return;
+
+    setSimulatedRiderLocation({
+      lat: location.lat,
+      lng: location.lng,
+    });
+
+    separationStartedAt.current = null;
+    setSeparationTimer(0);
+    setSeparationAlert(false);
+    setNotice("Simulated rider returned to the group.");
+  }
+
+  // START / PAUSE RIDE - ADMIN ONLY
+  function toggleRide() {
+    if (!isRideAdmin) return;
+
+    if (!location) {
+      setNotice("Waiting for GPS location.");
+      return;
+    }
+
+    setMoving((previous) => {
+      const next = !previous;
+
+      setNotice(
+        next
+          ? "Ride started. GPS tracking is active."
+          : "Ride paused."
+      );
+
+      return next;
+    });
+  }
+
+  // LEAVE RIDE
+  function leaveRide() {
+    if (
+      window.confirm("Are you sure you want to leave this ride?")
+    ) {
+      setMoving(false);
+      setSimulatedRiderLocation(null);
+      onLeave();
+    }
+  }
+
+  // CREW MEMBERS WITH VALID GPS COORDINATES
+  const otherRiders = activeMembers.filter((member) => {
+    return (
+      member.riderId !== currentRiderId &&
+      member.online &&
+      member.lat !== null &&
+      member.lng !== null &&
+      Number.isFinite(Number(member.lat)) &&
+      Number.isFinite(Number(member.lng))
+    );
+  });
+
+  // DASHBOARD UI
+  return (
+    <main className="dashboard-container demo-dashboard">
+
+      {/* HEADER */}
+      <header className="dashboard-header">
+        <div>
+          <div className="dashboard-brand">
+            ◉ CONVOY
+            <span className="demo-label">GPS</span>
+          </div>
+
+          <h1>{ride.name || ride.rideName || "My Ride"}</h1>
+
+          <p>
+            Destination: {ride.navigation?.destinationName ||
+              ride.destinationName ||
+              ride.destination ||
+              destinationName ||
+              "Not set"}
+          </p>
+
+          {/* RIDE CODE WITH COPY BUTTON */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 12,
+              margin: "10px 0",
+            }}
+          >
+            <span>
+              Ride code: <strong>{ride.rideCode}</strong>
+            </span>
+
+            <button
+              type="button"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 7,
+                padding: "8px 14px",
+                border: "1px solid #dce6dc",
+                borderRadius: 8,
+                background: "#edf1e7",
+                color: "#294634",
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(ride.rideCode);
+                  setNotice("Ride code copied! Share it with your friends.");
+                } catch {
+                  setNotice("Unable to copy. Please copy the ride code manually.");
+                }
+              }}
+            >
+              ▢ Copy Code
+            </button>
+          </div>
+
+          <span className="status-pill">
+            ● {moving ? "RIDE IN PROGRESS" : "READY TO RIDE"}
+          </span>
+        </div>
+
+        <div className="header-actions">
+          <button
+            className="secondary-button"
+            onClick={() => setShowCrew((previous) => !previous)}
+          >
+            Crew ({activeMembers.length})
+          </button>
+
+          <button
+            className="secondary-button"
+            onClick={leaveRide}
+          >
+            Leave ride
+          </button>
+        </div>
+      </header>
+
+      {/* GPS STATUS */}
+      <section className="demo-status">
+        ● {gpsStatus}
+
+        {location && (
+          <span>
+            {" "}· Accuracy ±{Math.round(location.accuracy)} m
+          </span>
+        )}
+      </section>
+
+      {gpsError && (
+        <section className="notification-panel">
+          <h3>GPS error</h3>
+          <p>{gpsError}</p>
+          <p>Check your browser location permission.</p>
+        </section>
+      )}
+
+      {/* DESTINATION SEARCH - ADMIN ONLY */}
+      {isRideAdmin && (
+        <section className="destination-panel">
+          <form
+            className="destination-form"
+            onSubmit={searchDestination}
+          >
+            <div style={{ position: "relative", width: "100%" }}>
+              <input
+                type="text"
+                value={destination}
+                onChange={(e) => {
+                  setDestination(e.target.value);
+                  setSelectedDestination(null);
+                  setDestinationName("");
+                  setRoute(null);
+                  setDistance(null);
+                  setDuration(null);
+                }}
+                onFocus={() => {
+                  if (suggestions.length > 0) {
+                    setShowSuggestions(true);
+                  }
+                }}
+                onBlur={() => {
+                  setTimeout(
+                    () => setShowSuggestions(false),
+                    150
+                  );
+                }}
+                placeholder="Enter destination (e.g. Mysuru)"
+                autoComplete="off"
+              />
+
+              {showSuggestions && suggestions.length > 0 && (
+                <div
+                  className="destination-suggestions"
+                  style={{
+                    position: "absolute",
+                    top: "100%",
+                    left: 0,
+                    right: 0,
+                    zIndex: 2000,
+                    maxHeight: 220,
+                    overflowY: "auto",
+                    background: "#fff",
+                    border: "1px solid #d8e2d8",
+                    borderRadius: 8,
+                    boxShadow: "0 4px 12px rgba(0,0,0,.12)",
+                  }}
+                >
+                  {suggestions.map((place, index) => (
+                    <button
+                      type="button"
+                      key={`${place.lat}-${place.lng}-${index}`}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => selectDestination(place)}
+                    >
+                      <strong>{place.name}</strong>
+                      {place.address && (
+                        <>
+                          <br />
+                          <small>{place.address}</small>
+                        </>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={routeLoading}
+            >
+              {routeLoading ? "Searching..." : "Navigate"}
+            </button>
+          </form>
+
+          {destinationName && (
+            <div className="route-info">
+              <strong>{destinationName}</strong>
+              {distance !== null && duration !== null && (
+                <span>{distance} km · {duration} min</span>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* MEMBER DESTINATION DISPLAY */}
+      {!isRideAdmin && (
+        <section className="demo-status">
+          <strong>Ride destination:</strong>{" "}
+          {ride.navigation?.destinationName ||
+            ride.navigation?.destination ||
+            ride.destination ||
+            "Waiting for Admin to set destination"}
+        </section>
+      )}
+
+      {/* SEPARATION TIMER */}
+      {simulatedRiderLocation && separationDistance !== null && (
+        separationDistance > 150 ? (
+          <SeparationTimer
+            distance={separationDistance}
+            elapsed={separationTimer}
+            alert={separationAlert}
+          />
+        ) : (
+          <section className="demo-status">
+            ✓ Simulated rider is within the safe distance ({separationDistance} m).
+          </section>
+        )
+      )}
+
+      {/* MAP */}
+      <section className="nav-map-card">
+        <div className="map-topbar">
+          <div>
+            <strong>Navigation</strong>
+
+            <small>
+              {location
+                ? `${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`
+                : "Waiting for GPS"}
+            </small>
+          </div>
+
+          <div className="map-top-actions">
+            {isRideAdmin && (
+              <>
+                <button
+                  className="secondary-button"
+                  onClick={simulateSeparation}
+                  disabled={!location}
+                >
+                  {simulatedRiderLocation
+                    ? "Stop Simulation"
+                    : "Simulate Separation"}
+                </button>
+
+                {simulatedRiderLocation && (
+                  <button
+                    className="secondary-button"
+                    onClick={bringRiderBack}
+                  >
+                    Bring Rider Back
+                  </button>
+                )}
+              </>
+            )}
+
+            <button
+              className={follow ? "active-map-btn" : ""}
+              onClick={() => setFollow((previous) => !previous)}
+            >
+              {follow ? "Auto-follow ON" : "Auto-follow OFF"}
+            </button>
+          </div>
+        </div>
+
+        <MapContainer
+          center={[12.9716, 77.5946]}
+          zoom={17}
+          zoomControl={true}
+          className="convoy-map nav-map"
+        >
+          <TileLayer
+            attribution="&copy; OpenStreetMap contributors"
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
+
+          <MapController
+            location={location}
+            follow={follow}
+            recenterRequest={recenterRequest}
+            route={route}
+          />
+
+          {/* CURRENT RIDER */}
+          {location && (
+            <Marker
+              position={[location.lat, location.lng]}
+              icon={currentLocationIcon}
+            >
+              <Popup>
+                <strong>{ride.riderName || "You"}</strong>
+                <br />
+                Your current location
+                <br />
+                GPS accuracy: ±{Math.round(location.accuracy)} m
+              </Popup>
+            </Marker>
+          )}
+
+          {/* OTHER RIDERS' LIVE LOCATIONS */}
+          {otherRiders.map((member) => (
+            <Marker
+              key={member.riderId}
+              position={[
+                Number(member.lat),
+                Number(member.lng),
+              ]}
+              icon={createCrewIcon(member.isAdmin, member.role)}
+            >
+              <Popup>
+                <strong>{member.name}</strong>
+                <br />
+                {getMemberRole(member)}
+                {member.isAdmin ? " · Admin" : ""}
+                <br />
+                <span>Live location</span>
+                <br />
+                {member.lastUpdate
+                  ? `Updated ${new Date(member.lastUpdate).toLocaleTimeString()}`
+                  : "Location sharing active"}
+              </Popup>
+            </Marker>
+          ))}
+
+          {/* SIMULATED RIDER */}
+          {simulatedRiderLocation && (
+            <Marker
+              position={[
+                simulatedRiderLocation.lat,
+                simulatedRiderLocation.lng,
+              ]}
+            >
+              <Popup>
+                <strong>Simulated Rider B</strong>
+                <br />
+                Test rider location
+              </Popup>
+            </Marker>
+          )}
+
+          {/* SHARED ROUTE */}
+          {route && (
+            <Polyline
+              positions={route}
+              pathOptions={{
+                color: "#2563eb",
+                weight: 7,
+                opacity: 0.9,
+              }}
+            />
+          )}
+
+          {route && route.length > 0 && (
+            <Marker position={route[route.length - 1]}>
+              <Popup>
+                <strong>Destination</strong>
+                <br />
+                {destination}
+              </Popup>
+            </Marker>
+          )}
+        </MapContainer>
+
+        <button
+          className="recenter-button"
+          onClick={recenterMap}
+        >
+          ◎ Recenter
+        </button>
+
+        <div className="navigation-bottom">
+          <div className="next-turn">
+            <span className="turn-arrow">➤</span>
+
+            <div>
+              <strong>
+                {route ? "Route ready" : "Waiting for navigation"}
+              </strong>
+
+              <small>
+                {route
+                  ? "Blue line shows your driving route"
+                  : "Your GPS location is shown on the map"}
+              </small>
+            </div>
+          </div>
+
+          <div className="nav-metrics">
+            <div>
+              <small>DISTANCE</small>
+              <strong>{distance !== null ? `${distance} km` : "--"}</strong>
+            </div>
+
+            <div>
+              <small>EST. TIME</small>
+              <strong>{duration !== null ? `${duration} min` : "--"}</strong>
+            </div>
+          </div>
+        </div>
+
+        {/* LIVE RIDER COUNT */}
+        <div style={{
+          padding: "10px 14px",
+          fontSize: 12,
+          color: "#64748b",
+          borderTop: "1px solid #e5e7eb",
+        }}>
+          <strong>{otherRiders.length}</strong>{" "}
+          other rider(s) sharing GPS location
+        </div>
+      </section>
+
+      {/* CREW */}
+      {showCrew && (
+        <section className="crew-panel">
+          <div className="section-heading">
+            <div>
+              <h2>Your crew ({activeMembers.length})</h2>
+
+              {isRideAdmin && (
+                <small style={{ color: "#64748b" }}>
+                  Admin controls: assign crew roles
+                </small>
+              )}
+            </div>
+
+            <button
+              className="secondary-button"
+              onClick={() => setShowCrew(false)}
+            >
+              Close
+            </button>
+          </div>
+
+          {activeMembers.map((member) => {
+            const isYou = member.riderId === currentRiderId;
+
+            return (
+              <div className="crew-row" key={member.riderId}>
+                <span
+                  className="crew-dot"
+                  style={{
+                    background: member.online ? "#16a34a" : "#94a3b8",
+                  }}
+                />
+
+                <div>
+                  <strong>
+                    {member.name}
+                    {isYou ? " (You)" : ""}
+                  </strong>
+
+                  <small>
+                    {getMemberRole(member)}
+                    {" · "}
+                    {member.online ? "Online" : "Offline"}
+                    {member.isAdmin ? " · Admin" : ""}
+                    {member.lat != null && member.lng != null
+                      ? " · GPS active"
+                      : " · Waiting for GPS"}
+                  </small>
+
+                  {isRideAdmin && (
+                    <div style={{ marginTop: 8 }}>
+                      <label
+                        htmlFor={`role-${member.riderId}`}
+                        style={{
+                          marginRight: 8,
+                          fontSize: 12,
+                        }}
+                      >
+                        Assign role
+                      </label>
+
+                      <select
+                        id={`role-${member.riderId}`}
+                        value={
+                          member.role === "leader"
+                            ? "leader"
+                            : member.role === "tailEnder"
+                              ? "tailEnder"
+                              : "member"
+                        }
+                        onChange={(event) =>
+                          updateMemberRole(member, event.target.value)
+                        }
+                        style={{
+                          padding: "6px 8px",
+                          border: "1px solid #d8e2d8",
+                          borderRadius: 6,
+                          background: "#fff",
+                          color: "#243b2b",
+                        }}
+                      >
+                        <option value="member">Member</option>
+                        <option value="leader">Leader</option>
+                        <option value="tailEnder">Tail Ender</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+
+          {activeMembers.length === 0 && (
+            <p>No riders have joined this ride yet.</p>
+          )}
+        </section>
+      )}
+
+      {/* MESSAGE */}
+      {notice && (
+        <section className="demo-status">
+          {notice}
+        </section>
+      )}
+
+      {/* FIXED CONTROLS */}
+      <section className="bottom-control-panel">
+        <div className="control-main">
+          {isRideAdmin ? (
+            <button
+              className={moving ? "pause-ride" : "start-ride"}
+              onClick={toggleRide}
+            >
+              {moving ? "Ⅱ Pause ride" : "▶ Start ride"}
+            </button>
+          ) : (
+            <div
+              className="member-ride-status"
+              style={{
+                padding: "12px 16px",
+                borderRadius: 10,
+                background: "#edf1e7",
+                color: "#294634",
+                fontWeight: 600,
+                textAlign: "center",
+              }}
+            >
+              Waiting for Admin to start the ride
+            </div>
+          )}
+
+          <button
+            className="secondary-button"
+            onClick={() => setShowCrew((previous) => !previous)}
+          >
+            ☷ Crew
+          </button>
+        </div>
+
+        <div className="control-secondary">
+          <button
+            className="secondary-button"
+            onClick={recenterMap}
+          >
+            ◎ Recenter
+          </button>
+
+          <button
+            className="emergency-button"
+            onClick={() =>
+              setNotice(
+                "SOS demo only. No emergency message was sent."
+              )
+            }
+          >
+            SOS
+          </button>
+        </div>
+
+        <p>GPS enabled · Live crew connected</p>
+      </section>
+    </main>
+  );
+}

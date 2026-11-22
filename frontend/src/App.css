@@ -1,0 +1,605 @@
+
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
+
+/* ---------- Global ---------- */
+
+:root {
+  font-family: "DM Sans", Arial, sans-serif;
+  color: #19251e;
+  background: #f8f7f2;
+  font-synthesis: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: #f8f7f2;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+/* ---------- Main background ---------- */
+
+.app {
+  min-height: 100vh;
+  width: 100%;
+  background:
+    radial-gradient(
+      ellipse at 90% 15%,
+      rgba(225, 234, 218, 0.6),
+      transparent 35%
+    ),
+    #f8f7f2;
+}
+
+/* ---------- Navigation ---------- */
+
+.navbar {
+  width: 100%;
+  padding: 22px 6%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #e9e8e0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #19251e;
+  font-size: 20px;
+  letter-spacing: 4px;
+  font-weight: 700;
+}
+
+.brand-mark {
+  color: #315340;
+  font-size: 35px;
+}
+
+.nav-button {
+  border: none;
+  border-radius: 30px;
+  padding: 12px 24px;
+  background: #294634;
+  color: #ffffff;
+  font-weight: 500;
+  transition: background 0.2s ease;
+}
+
+.nav-button:hover {
+  background: #3e6249;
+}
+
+/* ---------- Main content ---------- */
+
+.container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 55px 32px 30px;
+}
+
+/* ---------- Hero section ---------- */
+
+.hero {
+  max-width: 720px;
+}
+
+.eyebrow {
+  font-size: 12px;
+  letter-spacing: 3px;
+  color: #7c877c;
+  font-weight: 600;
+  margin-bottom: 24px;
+}
+
+/* Important: make the main heading visible */
+
+h1 {
+  color: #19251e;
+  font-size: clamp(48px, 7vw, 84px);
+  line-height: 1.04;
+  letter-spacing: -4px;
+  margin: 0 0 22px;
+  font-weight: 700;
+}
+
+h1 span {
+  color: #365440;
+}
+
+.hero-description {
+  color: #737971;
+  font-size: 18px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* ---------- Create and Join cards ---------- */
+
+.ride-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  max-width: 850px;
+  margin-top: 42px;
+}
+
+.ride-card {
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 15px;
+  border: 1px solid #e7e7df;
+  border-radius: 20px;
+  padding: 26px;
+  background: #fffefa;
+  color: #19251e;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.ride-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 25px rgba(40, 60, 40, 0.07);
+}
+
+/* Create Ride */
+
+.create-card {
+  background: #edf1e7;
+  border-color: #e3e8dc;
+}
+
+/* Join Ride */
+
+.join-card {
+  background: #fffefa;
+}
+
+/* Card icon */
+
+.card-icon {
+  grid-column: 1 / -1;
+  background: #dce5d5;
+  color: #294634;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 24px;
+}
+
+.join-card .card-icon {
+  background: #f0eee7;
+}
+
+/* Card headings: explicitly dark */
+
+.ride-card h2 {
+  color: #19251e;
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.ride-card p {
+  color: #737971;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Card arrow */
+
+.arrow {
+  background: #294634;
+  color: #ffffff;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+}
+
+.join-card .arrow {
+  background: #f0eee7;
+  color: #19251e;
+}
+
+/* ---------- Features ---------- */
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 30px;
+  margin-top: 60px;
+}
+
+.feature {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.feature-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #e2e9dc;
+  color: #294634;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 20px;
+}
+
+.feature h3 {
+  color: #19251e;
+  font-size: 15px;
+  margin: 2px 0 7px;
+  font-weight: 600;
+}
+
+.feature p {
+  color: #7c817a;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* ---------- Footer ---------- */
+
+footer {
+  margin-top: 70px;
+  padding: 20px 0;
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: #a1a49c;
+}
+
+/* ---------- Create / Join forms ---------- */
+
+.form-panel {
+  position: relative;
+  width: 100%;
+  max-width: 500px;
+  margin: 30px 0;
+  padding: 28px;
+  background: #fffefa;
+  border: 1px solid #e8e8df;
+  border-radius: 18px;
+}
+
+.form-panel h2 {
+  color: #19251e;
+  margin-top: 0;
+}
+
+.form-panel label {
+  display: block;
+  color: #465349;
+  font-size: 13px;
+  margin: 18px 0 8px;
+}
+
+.form-panel input {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #dedfd6;
+  border-radius: 9px;
+  background: #fcfcf9;
+  color: #19251e;
+  outline: none;
+}
+
+.form-panel input::placeholder {
+  color: #a0a49d;
+}
+
+.form-panel input:focus {
+  border-color: #73917a;
+}
+
+.close-button {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  border: none;
+  background: transparent;
+  color: #19251e;
+  font-size: 25px;
+}
+
+.submit-button {
+  width: 100%;
+  margin-top: 22px;
+  padding: 14px;
+  border: none;
+  border-radius: 10px;
+  background: #294634;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.submit-button:hover {
+  background: #3e6249;
+}
+
+/* ---------- Tablet ---------- */
+
+@media (max-width: 900px) {
+  .container {
+    padding: 45px 28px 25px;
+  }
+
+  .ride-options {
+    max-width: 100%;
+  }
+
+  .features {
+    gap: 18px;
+  }
+}
+
+/* ---------- Mobile ---------- */
+
+@media (max-width: 650px) {
+  .navbar {
+    padding: 18px;
+  }
+
+  .brand {
+    font-size: 17px;
+    letter-spacing: 3px;
+  }
+
+  .brand-mark {
+    font-size: 30px;
+  }
+
+  .nav-button {
+    padding: 10px 16px;
+    font-size: 13px;
+  }
+
+  .container {
+    padding: 38px 18px 20px;
+  }
+
+  .eyebrow {
+    font-size: 10px;
+    letter-spacing: 2px;
+    margin-bottom: 20px;
+  }
+
+  h1 {
+    font-size: clamp(45px, 12vw, 60px);
+    letter-spacing: -2.5px;
+    line-height: 1.05;
+    margin-bottom: 18px;
+  }
+
+  .hero-description {
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  .desktop-break {
+    display: none;
+  }
+
+  .ride-options {
+    grid-template-columns: 1fr;
+    margin-top: 30px;
+    gap: 14px;
+  }
+
+  .ride-card {
+    padding: 21px;
+    border-radius: 16px;
+  }
+
+  .ride-card h2 {
+    font-size: 19px;
+  }
+
+  .ride-card p {
+    font-size: 13px;
+  }
+
+  .features {
+    grid-template-columns: 1fr;
+    gap: 22px;
+    margin-top: 42px;
+  }
+
+  .feature {
+    gap: 14px;
+  }
+
+  .feature h3 {
+    font-size: 14px;
+  }
+
+  .feature p {
+    font-size: 13px;
+  }
+
+  footer {
+    margin-top: 42px;
+    font-size: 9px;
+    letter-spacing: 2px;
+  }
+
+  .form-panel {
+    padding: 22px;
+    margin-top: 25px;
+  }
+}
+
+/* ---------- Small phones ---------- */
+
+@media (max-width: 360px) {
+  .brand {
+    font-size: 15px;
+    letter-spacing: 2px;
+  }
+
+  .nav-button {
+    padding: 9px 12px;
+    font-size: 12px;
+  }
+
+  h1 {
+    font-size: 44px;
+  }
+}
+/* Fix destination search suggestion visibility */
+.destination-suggestions,
+.destination-suggestions button {
+  color: #1f2937 !important;
+  background-color: #ffffff !important;
+}
+
+.destination-suggestions button {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  text-align: left;
+  border: none;
+  border-bottom: 1px solid #eeeeee;
+  cursor: pointer;
+}
+
+.destination-suggestions button:hover {
+  background-color: #f0f5ef !important;
+}
+.convoy-entry {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #f7f7f2;
+  padding: 20px;
+}
+
+.entry-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 30px;
+  border: 1px solid #dce6dc;
+  border-radius: 16px;
+  background: white;
+}
+
+.entry-card h1 {
+  color: #294a35;
+  text-align: center;
+}
+
+.entry-card p {
+  text-align: center;
+  color: #718071;
+}
+
+.entry-tabs {
+  display: flex;
+  gap: 10px;
+  margin: 25px 0;
+}
+
+.entry-tabs button {
+  flex: 1;
+  padding: 12px;
+  border: none;
+  border-radius: 8px;
+  background: #e9efe7;
+  color: #294a35;
+  cursor: pointer;
+}
+
+.entry-tabs button.selected {
+  background: #294a35;
+  color: white;
+}
+
+.entry-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.entry-card label {
+  color: #294a35;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.entry-card input {
+  padding: 13px;
+  border: 1px solid #dce6dc;
+  border-radius: 8px;
+  outline: none;
+}
+
+.entry-card form > button {
+  margin-top: 12px;
+  padding: 13px;
+  border: none;
+  border-radius: 8px;
+  background: #315c3c;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.entry-card form > button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.entry-error {
+  color: #c62828 !important;
+  margin-top: 15px;
+}
+
+.automatic-crew {
+  padding: 12px;
+  background: #f0f5ee;
+  color: #294a35;
+}
+
+.automatic-crew h3 {
+  margin: 5px 0;
+}
+
+.automatic-crew p {
+  margin: 5px 0;
+}

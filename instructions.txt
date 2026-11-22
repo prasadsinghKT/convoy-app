@@ -1,0 +1,130 @@
+# CONVOY APP – DEMO TERMINAL COMMANDS
+
+1. START BACKEND
+
+---
+
+cd D:\convoy-app\backend
+
+npm install --no-audit --no-fund
+
+node server.js
+
+Keep this terminal running.
+
+2. OPEN A NEW TERMINAL AND CHECK SERVER
+
+---
+
+curl.exe -s http://localhost:4000/api/health
+
+Expected:
+
+{"ok":true}
+
+3. CREATE A RIDE
+
+---
+
+$body = @{
+name = "Goa Trip"
+destination = "Goa"
+creatorName = "Prasad"
+} | ConvertTo-Json -Compress
+
+$ride = Invoke-RestMethod `    -Uri "http://localhost:4000/api/rides"`
+-Method POST `    -ContentType "application/json"`
+-Body $body
+
+$ride | ConvertTo-Json -Depth 10
+
+NOTE:
+Copy the rideCode and riderId returned by the server.
+
+4. ADD RAHUL TO THE RIDE
+
+---
+
+$body = @{
+riderName = "Rahul"
+} | ConvertTo-Json -Compress
+
+$rahul = Invoke-RestMethod `    -Uri "http://localhost:4000/api/rides/YOUR_RIDE_CODE/join"`
+-Method POST `    -ContentType "application/json"`
+-Body $body
+
+$rahul | ConvertTo-Json -Depth 10
+
+Replace YOUR_RIDE_CODE with the rideCode from Step 3.
+
+Copy Rahul's riderId if needed.
+
+5. RUN SOCKET.IO SIMULATOR
+
+---
+
+cd D:\convoy-app\test
+
+npm install
+
+node .\simulate.js
+
+6. SIMULATION
+
+---
+
+The simulator performs:
+
+Prasad connects
+↓
+Rahul connects
+↓
+Both riders start at the same location
+↓
+Rahul moves approximately 1 km away
+↓
+System detects distance > 150 meters
+↓
+15 second confirmation period
+↓
+Rahul sends another location update
+↓
+Separation alert is generated
+
+Expected simulator messages:
+
+> > > Moving Rahul ~1km away
+> > > Waiting for 15s confirm buffer to elapse...
+> > > Sending another ping for Rahul
+> > > Test complete, exiting
+
+7. STOP SERVER
+
+---
+
+Press:
+
+Ctrl + C
+
+If Node is running in the background:
+
+Get-Process node
+
+Then:
+
+Stop-Process -Name node -Force
+
+# IMPORTANT
+
+These commands are for WINDOWS POWERSHELL in VS Code.
+
+Do NOT use the Linux/Bash commands such as:
+
+cd /home/claude/...
+pkill
+nohup
+setsid
+/dev/null
+&&
+
+Use the PowerShell commands in this file instead.

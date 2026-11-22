@@ -1,0 +1,19 @@
+**1.** Chu, X., Lu, Z., Gesbert, D., Wang, L. and Wen, X. (2021) ‘Vehicle localization via cooperative channel mapping’, *IEEE Transactions on Vehicular Technology*, 70(6), pp. 5719–5733. Available at: https://doi.org/10.1109/TVT.2021.3073682
+
+**2.** Huang, Y., Shen, Y., Wang, J. and Zhang, X. (2021) ‘A platoon-centric multi-channel access scheme for hybrid traffic’, *IEEE Transactions on Vehicular Technology*, 70(6), pp. 5404–5418. Available at: https://doi.org/10.1109/TVT.2021.3080523
+
+**3.** Tseng, Y.-T. and Ferng, H.-W. (2021) ‘An improved traffic rerouting strategy using real-time traffic information and decisive weights’, *IEEE Transactions on Vehicular Technology*, 70(10), pp. 9741–9751. Available at: https://doi.org/10.1109/TVT.2021.3102706
+
+**4.** Xie, S., Hu, J., Bhowmick, P., Ding, Z. and Arvin, F. (2022) ‘Distributed motion planning for safe autonomous vehicle overtaking via artificial potential field’, *IEEE Transactions on Intelligent Transportation Systems*, 23(11), pp. 21531–21547. Available at: https://doi.org/10.1109/TITS.2022.3189741
+
+**5.** Piperigkos, N., Lalos, A.S. and Berberidis, K. (2022) ‘Graph Laplacian diffusion localization of connected and automated vehicles’, *IEEE Transactions on Intelligent Transportation Systems*, 23(8), pp. 12176–12190. Available at: https://doi.org/10.1109/TITS.2021.3110650
+
+**6.** Baruah, B. and Dhal, S. (2023) ‘A security and privacy preserved intelligent vehicle navigation system’, *IEEE Transactions on Dependable and Secure Computing*, 20(2), pp. 944–959. Available at: https://doi.org/10.1109/TDSC.2022.3145649
+
+**7.** Mahfouz, D., Shehata, O.M. and Morgan, E.I. (2023) ‘Development and evaluation of a unified integrated platoon control system architecture’, *IEEE Transactions on Intelligent Transportation Systems*, 24(6), pp. 5685–5704. Available at: https://doi.org/10.1109/TITS.2023.3262606
+
+**8.** ‘Extending online 4D situational awareness in connected and automated vehicles’ (2024) *IEEE Transactions on Intelligent Vehicles*, 9(8), pp. 5316–5335. Available at: https://doi.org/10.1109/TIV.2023.3335605
+
+**9.** Jin, F., Liu, K., Liu, C., Cheng, T., Zhang, H. and Lee, V.C.S. (2024) ‘A cooperative vehicle localization and trajectory prediction framework based on belief propagation and Transformer model’, *IEEE Transactions on Consumer Electronics*, 70(1), pp. 2746–2758. Available at: https://doi.org/10.1109/TCE.2024.3364052
+
+**10.** ‘CIDC: A flexible formation control framework for intelligent connected vehicles’ (2025) *IEEE Transactions on Intelligent Vehicles*, 10(5), pp. 3072–3081. Available at: https://doi.org/10.1109/TIV.2024.3446639

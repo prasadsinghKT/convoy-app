@@ -355,6 +355,7 @@ export default function RideDashboard({
     setDuration(navigation.duration ?? null);
     setDestination(navigation.destination || "");
     setDestinationName(navigation.destinationName || "");
+    setStops(Array.isArray(navigation.stops) ? navigation.stops : []);
     setSelectedDestination({
       lat: navigation.destinationLat,
       lng: navigation.destinationLng,
@@ -371,6 +372,10 @@ export default function RideDashboard({
   const [sosAlert, setSosAlert] = useState(null);
   const [elapsedNow, setElapsedNow] = useState(Date.now());
   const [showCrew, setShowCrew] = useState(false);
+  const [stops, setStops] = useState(ride.navigation?.stops || []);
+  const [nearbyPlaces, setNearbyPlaces] = useState([]);
+  const [nearbyLoading, setNearbyLoading] = useState(false);
+  const [showStops, setShowStops] = useState(false);
 
   // SEPARATION SIMULATION
   const [simulatedRiderLocation, setSimulatedRiderLocation] = useState(null);
@@ -552,6 +557,40 @@ export default function RideDashboard({
     setShowSuggestions(false);
   }
 
+  async function findNearbyPlaces(kind) {
+    if (!location) { setNotice("Waiting for GPS location."); return; }
+    setNearbyLoading(true);
+    try {
+      const filter = kind === "food" ? '["amenity"~"restaurant|cafe|fast_food"]' : '["amenity"="fuel"]';
+      const query = "[out:json][timeout:20];(node" + filter + "(around:5000," + location.lat + "," + location.lng + ");way" + filter + "(around:5000," + location.lat + "," + location.lng + "););out center tags;";
+      const response = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" }, body: "data=" + encodeURIComponent(query) });
+      if (!response.ok) throw new Error("Nearby search is unavailable right now.");
+      const data = await response.json();
+      const places = (data.elements || []).map((item) => ({ id: item.type + "-" + item.id, name: item.tags?.name || (kind === "food" ? "Restaurant / cafe" : "Fuel station"), lat: Number(item.lat ?? item.center?.lat), lng: Number(item.lon ?? item.center?.lon), kind })).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng)).map((p) => ({ ...p, distance: calculateDistance(location.lat, location.lng, p.lat, p.lng) })).sort((a,b) => a.distance - b.distance).slice(0,20);
+      setNearbyPlaces(places); setNotice(places.length ? "Nearby places loaded. Tap a pin to add it as a stop." : "No mapped places found within 5 km.");
+    } catch (error) { setNotice(error.message); } finally { setNearbyLoading(false); }
+  }
+
+  async function saveStops(nextStops) {
+    if (!isRideAdmin || !location || !selectedDestination) { setNotice("Admin GPS and final destination are required."); return; }
+    setRouteLoading(true);
+    try {
+      const points = [location, ...nextStops, selectedDestination];
+      const coords = points.map((p) => p.lng + "," + p.lat).join(";");
+      const response = await fetch("https://router.project-osrm.org/route/v1/driving/" + coords + "?overview=full&geometries=geojson");
+      const data = await response.json();
+      if (!response.ok || data.code !== "Ok" || !data.routes?.length) throw new Error("Could not calculate route through these stops.");
+      const result = data.routes[0];
+      const nextRoute = result.geometry.coordinates.map(([lng,lat]) => [lat,lng]);
+      const payload = { adminId: currentRiderId, destination, destinationName, destinationLat: selectedDestination.lat, destinationLng: selectedDestination.lng, route: nextRoute, stops: nextStops, distance: Number((result.distance / 1000).toFixed(1)), duration: Math.ceil(result.duration / 60) };
+      const saved = await fetch(API + "/api/rides/" + encodeURIComponent(ride.rideCode) + "/navigation", { method: "PUT", headers: { "Content-Type": "application/json", ...(sessionStorage.getItem("convoy.authToken") ? { Authorization: "Bearer " + sessionStorage.getItem("convoy.authToken") } : {}) }, body: JSON.stringify(payload) });
+      const savedData = await saved.json(); if (!saved.ok) throw new Error(savedData.error || "Could not update shared route.");
+      setStops(nextStops); setRoute(nextRoute); setDistance(payload.distance); setDuration(payload.duration); setNotice("Updated route shared with the convoy.");
+    } catch (error) { setNotice(error.message); } finally { setRouteLoading(false); }
+  }
+  async function addNearbyStop(place) { await saveStops([...stops, { name: place.name, lat: place.lat, lng: place.lng, type: place.kind }]); }
+  async function removeRouteStop(index) { await saveStops(stops.filter((_, i) => i !== index)); }
+  async function moveRouteStop(index, offset) { const next = [...stops]; const target = index + offset; if (target < 0 || target >= next.length) return; const item = next[index]; next[index] = next[target]; next[target] = item; await saveStops(next); }
   // RECENTER MAP
   function recenterMap() {
     if (!location) {
@@ -1137,6 +1176,8 @@ export default function RideDashboard({
           </div>
 
           <div className="map-top-actions">
+            <button onClick={() => findNearbyPlaces("fuel")} disabled={nearbyLoading}>⛽ Fuel</button>
+            <button onClick={() => findNearbyPlaces("food")} disabled={nearbyLoading}>☕ Food</button>
             {isRideAdmin && (
               <>
                 <button
@@ -1244,6 +1285,8 @@ export default function RideDashboard({
             </Marker>
           )}
 
+          {nearbyPlaces.map((place) => <Marker key={place.id} position={[place.lat, place.lng]}><Popup><strong>{place.name}</strong><br />{(place.distance / 1000).toFixed(1)} km away<br />{isRideAdmin && <button type="button" onClick={() => addNearbyStop(place)}>Add stop</button>}</Popup></Marker>)}
+          {stops.map((stop, index) => <Marker key={"stop-" + index} position={[stop.lat, stop.lng]}><Popup>Stop {index + 1}: {stop.name}</Popup></Marker>)}
           {/* SHARED ROUTE */}
           {route && (
             <Polyline
@@ -1266,6 +1309,14 @@ export default function RideDashboard({
             </Marker>
           )}
         </MapContainer>
+        <div className="route-stop-tools">
+          <button className="route-stop-toggle" onClick={() => setShowStops(!showStops)}>Journey stops ({stops.length}) {showStops ? "−" : "+"}</button>
+          {showStops && <div className="route-stop-list">
+            {stops.map((stop, index) => <div className="route-stop-row" key={index}><strong>{index + 1}. {stop.name}</strong>{isRideAdmin && <span><button disabled={index === 0 || routeLoading} onClick={() => moveRouteStop(index, -1)}>↑</button><button disabled={index === stops.length - 1 || routeLoading} onClick={() => moveRouteStop(index, 1)}>↓</button><button disabled={routeLoading} onClick={() => removeRouteStop(index)}>Remove</button></span>}</div>)}
+            {!stops.length && <p>No extra stops yet. Use Fuel or Food to add one.</p>}
+            <small>Final destination: {destinationName || destination}</small>
+          </div>}
+        </div>
 
         <button
           className="recenter-button"

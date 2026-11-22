@@ -19,6 +19,9 @@ export default function App() {
   const [emergencyContactName, setEmergencyContactName] = useState("");
   const [emergencyContactPhone, setEmergencyContactPhone] = useState("");
   const [accountRides, setAccountRides] = useState([]);
+  const [showMyRides, setShowMyRides] = useState(false);
+  const [selectedRideDetail, setSelectedRideDetail] = useState(null);
+  const [ridesLoading, setRidesLoading] = useState(false);
 
   const [riderName, setRiderName] = useState("");
   const [rideName, setRideName] = useState("Weekend Ride");
@@ -69,6 +72,18 @@ export default function App() {
       .catch(() => sessionStorage.removeItem(AUTH_TOKEN_KEY));
   }, []);
 
+  useEffect(() => {
+    if (!showMyRides || !account) return;
+    let cancelled = false;
+    setRidesLoading(true);
+    const token = sessionStorage.getItem(AUTH_TOKEN_KEY);
+    fetch(`${API}/api/auth/rides`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || "Could not load rides."); return data; })
+      .then((data) => { if (!cancelled) setAccountRides(data.rides || []); })
+      .catch((error) => { if (!cancelled) setError(error.message); })
+      .finally(() => { if (!cancelled) setRidesLoading(false); });
+    return () => { cancelled = true; };
+  }, [showMyRides, account]);
   useEffect(() => {
     if (authMode !== "profile" || !account) return;
     const token = sessionStorage.getItem(AUTH_TOKEN_KEY);
@@ -453,7 +468,7 @@ export default function App() {
         </div>
 
         <div className="nav-actions">
-          {account ? <><button className="account-chip" onClick={() => setAuthMode("profile")}>{account.name}</button><button className="nav-button" onClick={signOut}>Sign out</button></> : <button className="account-link" onClick={() => setAuthMode("login")}>Sign in</button>}
+          {account ? <><button className="nav-button" onClick={() => { setShowMyRides(true); setSelectedRideDetail(null); setError(""); }}>{showMyRides ? "My rides ✓" : "My rides"}</button><button className="account-chip" onClick={() => setAuthMode("profile")}>{account.name}</button><button className="nav-button" onClick={signOut}>Sign out</button></> : <button className="account-link" onClick={() => setAuthMode("login")}>Sign in</button>}
           <button className="nav-button" onClick={() => { setMode("create"); setError(""); }}>Start a Ride →</button>
         </div>
       </nav>
@@ -498,7 +513,32 @@ export default function App() {
         </div>
       )}
 
-      <div className="container">
+      {showMyRides ? (
+        <section className="my-rides-page">
+          <div className="my-rides-heading"><div><span className="eyebrow">YOUR JOURNEY HISTORY</span><h1>My rides</h1><p>Every convoy you have joined, with route, crew and activity in one place.</p></div><button className="secondary-button" onClick={() => { setShowMyRides(false); setSelectedRideDetail(null); }}>Back to home</button></div>
+          {ridesLoading ? <p>Loading your rides…</p> : accountRides.length === 0 ? <div className="my-rides-empty"><h2>No rides linked yet</h2><p>Create a ride or join one while signed in. It will appear here automatically.</p><button className="submit-button" onClick={() => { setShowMyRides(false); setMode("create"); }}>Create your first ride</button></div> : (
+            <div className="my-rides-layout"><div className="my-rides-list">
+              {accountRides.map((item) => <button className={selectedRideDetail?.rideCode === item.rideCode ? "my-ride-card active" : "my-ride-card"} key={item.rideCode} onClick={() => setSelectedRideDetail(item)}>
+                <div className="my-ride-card-top"><strong>{item.name}</strong><span className={"ride-status status-" + item.status}>{item.status}</span></div>
+                <p>{item.navigation?.destinationName || item.destination || "Destination not set"}</p>
+                <small>{item.role} · {new Date(item.joinedAt).toLocaleDateString()} · {item.members?.length || 0} riders</small><span className="my-ride-code">CODE {item.rideCode}</span>
+              </button>)}
+            </div><div className="my-ride-detail">
+              {!selectedRideDetail ? <div className="detail-placeholder"><h2>Select a ride</h2><p>Choose a ride to see its route, crew, timing and activity.</p></div> : <>
+                <div className="detail-title-row"><div><small>RIDE DETAILS</small><h2>{selectedRideDetail.name}</h2></div><span className={"ride-status status-" + selectedRideDetail.status}>{selectedRideDetail.status}</span></div>
+                <div className="ride-facts-grid">
+                  <div><small>RIDE CODE</small><strong>{selectedRideDetail.rideCode}</strong></div><div><small>YOUR ROLE</small><strong>{selectedRideDetail.role}</strong></div>
+                  <div><small>CREATED</small><strong>{new Date(selectedRideDetail.createdAt).toLocaleString()}</strong></div><div><small>STARTED</small><strong>{selectedRideDetail.startedAt ? new Date(selectedRideDetail.startedAt).toLocaleString() : "Not started"}</strong></div>
+                  <div><small>ENDED</small><strong>{selectedRideDetail.endedAt ? new Date(selectedRideDetail.endedAt).toLocaleString() : "Not ended"}</strong></div><div><small>ROUTE DISTANCE</small><strong>{selectedRideDetail.navigation?.distance != null ? selectedRideDetail.navigation.distance + " km" : "Not available"}</strong></div>
+                  <div><small>ESTIMATED TIME</small><strong>{selectedRideDetail.navigation?.duration != null ? selectedRideDetail.navigation.duration + " min" : "Not available"}</strong></div><div className="wide"><small>FINAL DESTINATION</small><strong>{selectedRideDetail.navigation?.destinationName || selectedRideDetail.destination || "Not set"}</strong></div>
+                </div>
+                <h3>Journey stops</h3><div className="history-stop-list"><div><b>Start</b><span>Ride starting location</span></div>{(selectedRideDetail.navigation?.stops || []).map((stop,index)=><div key={index}><b>{index+1}. {stop.name}</b><span>{stop.address || stop.type || "Added stop"}</span></div>)}<div><b>Final destination</b><span>{selectedRideDetail.navigation?.destinationName || selectedRideDetail.destination || "Not set"}</span></div></div>
+                <h3>Crew ({selectedRideDetail.members?.length || 0})</h3><div className="history-crew-list">{(selectedRideDetail.members || []).map((member,index)=><div key={index}><strong>{member.name}</strong><span>{member.role} · {member.status}</span></div>)}</div>
+                <h3>Ride activity</h3><div className="history-event-list">{(selectedRideDetail.events || []).length ? selectedRideDetail.events.map((event,index)=><div key={index}><span className="event-dot"/><div><strong>{event.message}</strong><small>{new Date(event.createdAt).toLocaleString()}</small></div></div>) : <p>No activity events recorded for this ride.</p>}</div>
+              </>}</div></div>
+          )}
+        </section>
+      ) : <div className="container">
         <section className="hero">
           <div className="eyebrow">
             GROUP RIDES. CONNECTED JOURNEYS.
@@ -693,6 +733,7 @@ export default function App() {
 
         <footer>MADE FOR THE JOURNEY · CONVOY</footer>
       </div>
+      )}
     </main>
   );
 }

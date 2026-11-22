@@ -101,7 +101,12 @@ export async function getAccountRideHistory(userId) {
     where: { userId },
     orderBy: { joinedAt: "desc" },
     take: 30,
-    include: { ride: { select: { rideCode: true, name: true, destination: true, status: true, createdAt: true, startedAt: true, endedAt: true } } },
+    include: { ride: { select: {
+      rideCode: true, name: true, destination: true, status: true, createdAt: true, startedAt: true, endedAt: true,
+      navigation: { select: { destinationName: true, distance: true, duration: true, stops: true, updatedAt: true } },
+      members: { select: { name: true, role: true, status: true, joinedAt: true, leftAt: true } },
+      events: { orderBy: { createdAt: "desc" }, take: 30, select: { eventType: true, message: true, createdAt: true } },
+    } } },
   });
   return memberships.map((membership) => ({
     rideCode: membership.ride.rideCode,
@@ -112,5 +117,9 @@ export async function getAccountRideHistory(userId) {
     joinedAt: membership.joinedAt,
     startedAt: membership.ride.startedAt,
     endedAt: membership.ride.endedAt,
+    createdAt: membership.ride.createdAt,
+    navigation: membership.ride.navigation,
+    members: membership.ride.members,
+    events: membership.ride.events,
   }));
 }

@@ -644,3 +644,41 @@ footer {
 .create-destination-results button:hover{background:#f3f7f0}
 .create-destination-results small,.create-route-hint{font-size:11px;color:#7b877b}
 .create-route-hint{margin:4px 0 10px;line-height:1.5}
+
+
+/* My Rides: overview + readable detail workspace */
+.my-rides-page{width:min(1180px,calc(100% - 40px));margin:48px auto 80px;color:#263b2d}
+.my-rides-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:28px}
+.my-rides-heading h1{font-size:clamp(32px,5vw,48px);letter-spacing:-1.8px;margin:8px 0}
+.my-rides-heading p{color:#758176;margin:0}
+.my-rides-layout{display:grid;grid-template-columns:minmax(260px,360px) minmax(0,1fr);gap:20px;align-items:start}
+.my-rides-list{display:grid;gap:10px}
+.my-ride-card{width:100%;display:block;text-align:left;padding:17px;border:1px solid #e2e9e0;border-radius:15px;background:#fff;color:#263b2d;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.my-ride-card:hover,.my-ride-card.active{border-color:#78977b;box-shadow:0 8px 24px #1e392010}
+.my-ride-card-top,.detail-title-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.my-ride-card p{margin:9px 0;color:#5d6e60;font-size:13px}
+.my-ride-card small{color:#849086;font-size:11px}
+.my-ride-code{display:block;margin-top:12px;font-size:10px;letter-spacing:1.1px;color:#68806b;font-weight:700}
+.ride-status{display:inline-flex;align-items:center;padding:5px 9px;border-radius:99px;background:#eef2ec;color:#5d6c5e;font-size:10px;text-transform:uppercase;letter-spacing:.5px}
+.status-active{background:#e8f4e9;color:#28723b}.status-paused{background:#fff3df;color:#95651b}.status-completed{background:#edf0f1;color:#647078}
+.my-ride-detail{min-height:480px;padding:24px;border:1px solid #e3e9e1;border-radius:18px;background:#fff}
+.detail-placeholder,.my-rides-empty{padding:50px 24px;text-align:center;color:#778379}
+.detail-placeholder h2,.my-rides-empty h2{color:#2d4433}
+.detail-title-row{align-items:flex-start;margin-bottom:22px}.detail-title-row small{color:#8b978d;font-size:10px;letter-spacing:1.2px}.detail-title-row h2{font-size:25px;margin:6px 0}
+.ride-facts-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:24px}
+.ride-facts-grid>div{padding:13px;border-radius:11px;background:#f6f8f4;min-width:0}
+.ride-facts-grid small{display:block;color:#8b968c;font-size:9px;letter-spacing:1px;margin-bottom:6px}
+.ride-facts-grid strong{display:block;color:#314837;font-size:13px;overflow-wrap:anywhere}
+.ride-facts-grid .wide{grid-column:1/-1}
+.my-ride-detail h3{font-size:14px;margin:22px 0 10px}
+.history-stop-list,.history-crew-list{display:grid;gap:7px}
+.history-stop-list>div,.history-crew-list>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid #edf0eb;border-radius:10px}
+.history-stop-list b,.history-crew-list strong{font-size:12px;color:#3c5542}
+.history-stop-list span,.history-crew-list span{font-size:11px;color:#89948a;text-align:right}
+.history-event-list{display:grid;gap:0}
+.history-event-list>div{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #eff2ed}
+.history-event-list strong{display:block;font-size:12px;font-weight:600;color:#46584a}
+.history-event-list small{display:block;color:#929c93;font-size:10px;margin-top:4px}
+.event-dot{width:8px;height:8px;margin-top:4px;flex:none;border-radius:50%;background:#719176}
+.my-rides-empty{max-width:520px;margin:70px auto;border:1px solid #e5ebe2;border-radius:18px;background:#fff}
+@media(max-width:760px){.my-rides-page{width:calc(100% - 24px);margin:28px auto 50px}.my-rides-heading{align-items:flex-start;flex-direction:column}.my-rides-layout{grid-template-columns:1fr}.my-ride-detail{min-height:300px;padding:16px}.ride-facts-grid{gap:7px}.ride-facts-grid>div{padding:10px}.history-stop-list>div,.history-crew-list>div{align-items:flex-start;flex-direction:column}.history-stop-list span,.history-crew-list span{text-align:left}}

@@ -60,7 +60,7 @@ export default function App() {
   }, [authMode, account]);
 
   useEffect(() => {
-    if (!authMode || !GOOGLE_CLIENT_ID) return;
+    if (!["login", "register"].includes(authMode) || !GOOGLE_CLIENT_ID) return;
     let script = document.querySelector('script[data-google-identity="true"]');
     const initialize = () => {
       if (!window.google?.accounts?.id) return;

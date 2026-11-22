@@ -38,6 +38,7 @@ export async function authenticateRequest(req, _res, next) {
   next();
 }
 export async function registerAccount({ email, name, password }) {
+  secret();
   const normalizedEmail = String(email || "").trim().toLowerCase();
   const normalizedName = String(name || "").trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) return { error: "Enter a valid email address.", status: 400 };
@@ -51,6 +52,7 @@ export async function registerAccount({ email, name, password }) {
   return { user: publicUser(user), token: issueToken(user) };
 }
 export async function loginAccount({ email, password }) {
+  secret();
   const normalizedEmail = String(email || "").trim().toLowerCase();
   const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
   if (!user?.passwordHash) return { error: "Email or password is incorrect.", status: 401 };
@@ -61,6 +63,7 @@ export async function loginAccount({ email, password }) {
   return { user: publicUser(user), token: issueToken(user) };
 }
 export async function googleLogin(idToken) {
+  secret();
   if (!process.env.GOOGLE_CLIENT_ID) return { error: "Google Sign-In is not configured yet. Add GOOGLE_CLIENT_ID to the backend environment.", status: 503 };
   if (typeof idToken !== "string" || idToken.length > 10000) return { error: "Invalid Google credential.", status: 400 };
   const response = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(idToken));

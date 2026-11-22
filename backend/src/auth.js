@@ -92,3 +92,22 @@ export async function updateEmergencyContact(userId, { emergencyContactName, eme
 function publicUser(user) {
   return { id: user.id, email: user.email, name: user.name, emergencyContactName: user.emergencyContactName, emergencyContactPhone: user.emergencyContactPhone, createdAt: user.createdAt };
 }
+
+export async function getAccountRideHistory(userId) {
+  const memberships = await prisma.rideMember.findMany({
+    where: { userId },
+    orderBy: { joinedAt: "desc" },
+    take: 30,
+    include: { ride: { select: { rideCode: true, name: true, destination: true, status: true, createdAt: true, startedAt: true, endedAt: true } } },
+  });
+  return memberships.map((membership) => ({
+    rideCode: membership.ride.rideCode,
+    name: membership.ride.name,
+    destination: membership.ride.destination,
+    status: membership.ride.status,
+    role: membership.isAdmin ? "Admin" : membership.role,
+    joinedAt: membership.joinedAt,
+    startedAt: membership.ride.startedAt,
+    endedAt: membership.ride.endedAt,
+  }));
+}

@@ -8,10 +8,12 @@ import {
   setMemberOnline, updateMemberLocation, updateRideStatus, requestExit, reviewExitRequest, createSos,
 } from "./src/rideStore.js";
 import { prisma } from "./src/db.js";
+import { authenticateRequest, registerAccount, loginAccount, googleLogin, getAccount, updateEmergencyContact } from "./src/auth.js";
 
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: "1mb" }));
+app.use(authenticateRequest);
 const httpServer = createServer(app);
 const io = new Server(httpServer, { cors: { origin: "*", methods: ["GET", "POST", "PUT"] } });
 
@@ -24,6 +26,41 @@ function handleResult(res, result) {
   return res.json({ success: true, ride: result?.ride });
 }
 
+app.post("/api/auth/register", async (req, res) => {
+  try {
+    const result = await registerAccount(req.body || {});
+    if (result.error) return res.status(result.status).json({ error: result.error });
+    return res.status(201).json(result);
+  } catch (error) { console.error("Register:", error); return res.status(500).json({ error: "Could not create account." }); }
+});
+app.post("/api/auth/login", async (req, res) => {
+  try {
+    const result = await loginAccount(req.body || {});
+    if (result.error) return res.status(result.status).json({ error: result.error });
+    return res.json(result);
+  } catch (error) { console.error("Login:", error); return res.status(500).json({ error: "Could not sign in." }); }
+});
+app.post("/api/auth/google", async (req, res) => {
+  try {
+    const result = await googleLogin(req.body?.credential);
+    if (result.error) return res.status(result.status).json({ error: result.error });
+    return res.json(result);
+  } catch (error) { console.error("Google login:", error); return res.status(500).json({ error: "Google sign-in could not be completed." }); }
+});
+app.get("/api/auth/me", async (req, res) => {
+  if (!req.auth?.sub) return res.status(401).json({ error: "Please sign in." });
+  const user = await getAccount(req.auth.sub);
+  return user ? res.json({ user }) : res.status(401).json({ error: "Account not found." });
+});
+app.put("/api/auth/emergency-contact", async (req, res) => {
+  if (!req.auth?.sub) return res.status(401).json({ error: "Please sign in." });
+  try {
+    const result = await updateEmergencyContact(req.auth.sub, req.body || {});
+    if (result.error) return res.status(result.status).json({ error: result.error });
+    return res.json(result);
+  } catch (error) { console.error("Emergency contact:", error); return res.status(500).json({ error: "Could not update emergency contact." }); }
+});
+
 app.get("/api/health", async (_req, res) => {
   try { await prisma.$queryRaw`SELECT 1`; return res.json({ ok: true, database: "connected" }); }
   catch (error) { console.error("Health check:", error); return res.status(503).json({ ok: false, database: "unavailable" }); }
@@ -33,7 +70,7 @@ app.post("/api/rides", async (req, res) => {
   try {
     const { name, destination, creatorName } = req.body || {};
     if (name != null && typeof name !== "string") return res.status(400).json({ error: "Ride name must be text." });
-    const { ride, creatorId } = await createRide({ name, destination, creatorName });
+    const { ride, creatorId } = await createRide({ name, destination, creatorName, userId: req.auth?.sub || null });
     return res.status(201).json({ success: true, rideCode: ride.rideCode, riderId: creatorId, ride });
   } catch (error) { console.error("Create ride:", error); return res.status(500).json({ error: "Could not create ride." }); }
 });
@@ -42,7 +79,7 @@ app.post("/api/rides/:code/join", async (req, res) => {
   try {
     const { riderName } = req.body || {};
     if (typeof riderName !== "string" || !riderName.trim()) return res.status(400).json({ error: "Enter your name." });
-    const result = await joinRide(req.params.code, riderName.trim());
+    const result = await joinRide(req.params.code, riderName.trim(), req.auth?.sub || null);
     if (!result) return res.status(404).json({ error: "Ride not found or no longer accepting riders." });
     broadcastRide(result.ride);
     return res.status(200).json({ success: true, message: "Successfully joined the ride.", rideCode: result.ride.rideCode, riderId: result.riderId, ride: result.ride });

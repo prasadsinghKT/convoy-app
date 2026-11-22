@@ -69,7 +69,7 @@ async function logEvent(tx, rideCode, riderId, eventType, message, metadata) {
   });
 }
 
-async function createRide({ name, destination, creatorName, userId = null }) {
+async function createRide({ name, destination, creatorName, userId = null, navigation = null }) {
   const rideCode = await generateRideCode();
   const rideId = `ride_${randomUUID()}`;
   const creatorId = `rider_${randomUUID()}`;
@@ -79,6 +79,7 @@ async function createRide({ name, destination, creatorName, userId = null }) {
       destination: String(destination || "").trim(), creatorId, adminId: creatorId,
       status: "waiting",
       members: { create: { riderId: creatorId, userId, name: String(creatorName || "Rider").trim(), role: "member", isAdmin: true } },
+      ...(navigation ? { navigation: { create: navigation } } : {}),
       events: { create: { riderId: creatorId, eventType: "RIDE_CREATED", message: "Ride session created" } },
     }, include: rideInclude,
   });

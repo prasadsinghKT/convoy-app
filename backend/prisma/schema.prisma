@@ -26,8 +26,6 @@ model Ride {
   exitRequests  ExitRequest[]
   events        RideEvent[]
   locations     LocationHistory[]
-  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-  userId        String?
 
   @@index([createdAt])
   @@index([status])
@@ -55,6 +53,8 @@ model RideMember {
   ride          Ride     @relation(fields: [rideCode], references: [rideCode], onDelete: Cascade)
   exitRequests  ExitRequest[]
   locations     LocationHistory[]
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId        String?
 
   @@unique([rideCode, riderId])
   @@index([rideCode, status])

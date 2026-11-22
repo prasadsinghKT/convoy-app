@@ -1092,7 +1092,7 @@ export default function RideDashboard({
 
       <section className="ride-overview-strip">
         <div><span>RIDE STATUS</span><strong>{ride.status?.toUpperCase() || "WAITING"}</strong></div>
-        <div><span>RIDE DURATION</span><strong>{ride.startedAt ? Math.floor(Math.max(0, ((ride.endedAt || elapsedNow) - ride.startedAt) / 60000)) + " min" : "Not started"}</strong></div>
+        <div><span>RIDE DURATION</span><strong>{ride.startedAt ? Math.floor(Math.max(0, ((ride.endedAt || elapsedNow) - ride.startedAt - (ride.totalPausedMs || 0) - (ride.status === "paused" && ride.pausedAt ? elapsedNow - ride.pausedAt : 0)) / 60000)) + " min" : "Not started"}</strong></div>
         <div><span>CREW ONLINE</span><strong>{activeMembers.filter((member) => member.online).length}/{activeMembers.length}</strong></div>
       </section>
 

@@ -130,8 +130,7 @@ app.post("/api/rides/:code/sos", async (req, res) => {
     const result = await createSos(req.params.code, req.body?.riderId, req.body?.details, req.auth?.sub || null);
     if (result.error) return res.status(result.status).json({ error: result.error });
     broadcastRide(result.ride);
-    const alert = result.ride.events?.find((event) => event.eventType === "SOS_ALERT");
-    io.to(result.ride.rideCode).emit("sos_alert", alert || { message: "A crew member needs help." });
+    io.to(result.ride.rideCode).emit("sos_alert", result.alert || { message: "A crew member needs help." });
     return res.json({ success: true, ride: result.ride, message: "SOS alert shared with connected crew members." });
   } catch (error) { console.error("SOS:", error); return res.status(500).json({ error: "Could not send SOS alert." }); }
 });

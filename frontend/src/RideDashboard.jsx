@@ -936,7 +936,7 @@ export default function RideDashboard({
 
           {!isRideAdmin && <button className="secondary-button" onClick={requestToLeave} disabled={exitLoading}>{exitLoading ? "Sending..." : "Request to leave"}</button>}
           {isRideAdmin && ride.status !== "completed" && <button className="secondary-button" onClick={() => changeRideStatus("end")} disabled={actionLoading}>End ride</button>}
-          <button className="secondary-button" onClick={leaveRide}>Leave ride</button>
+          <button className="secondary-button" onClick={leaveRide} disabled={isRideAdmin && ride.status !== "completed"} title={isRideAdmin && ride.status !== "completed" ? "End the ride before leaving" : "Leave ride"}>Leave ride</button>
         </div>
       </header>
 
@@ -1074,6 +1074,17 @@ export default function RideDashboard({
             ✓ Simulated rider is within the safe distance ({separationDistance} m).
           </section>
         )
+      )}
+
+      {activeMembers.some((member) => member.separated) && (
+        <section className="separation-alert" role="alert">
+          <div className="alert-icon">!</div>
+          <div className="alert-content"><h2>Convoy separation detected</h2>
+            {activeMembers.filter((member) => member.separated).map((member) => (
+              <p key={member.riderId}><strong>{member.name}</strong> is {member.separationDistance || "more than 150"} m from the rider ahead. Please regroup.</p>
+            ))}
+          </div>
+        </section>
       )}
 
       {sosAlert && <section className="sos-banner" role="alert"><strong>SOS ALERT</strong><span>{sosAlert.message || "A crew member needs help."}</span><button onClick={() => setSosAlert(null)}>Dismiss</button></section>}

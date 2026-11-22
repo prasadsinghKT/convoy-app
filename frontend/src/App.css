@@ -628,3 +628,11 @@ footer {
   .account-chip { padding:8px 10px; max-width:90px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
   .account-modal { padding:28px 22px; }
 }
+
+.account-history { margin:18px 0 22px; padding:16px; border:1px solid #edf0e9; border-radius:14px; background:#fafbf7; }
+.account-history h3 { margin:0 0 10px; color:#35443a; font-size:13px; }
+.account-history > p { color:#8b938b; font-size:12px; }
+.account-history-row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 0; border-top:1px solid #edf0e9; }
+.account-history-row div { display:flex; flex-direction:column; gap:3px; }
+.account-history-row strong { color:#35443a; font-size:12px; }
+.account-history-row small,.account-history-row span { color:#858e84; font-size:10px; }

@@ -269,6 +269,9 @@ export default function App() {
   const currentMember = members.find(
     (member) => member.riderId === riderId
   );
+  useEffect(() => {
+    if (currentMember?.status === "left") handleLeaveRide();
+  }, [currentMember?.status]);
 
   // Avoid briefly showing the home page while checking a saved ride.
   if (isRestoring) {

@@ -434,6 +434,7 @@ export default function RideDashboard({
           method: "PUT",
           headers: {
             "Content-Type": "application/json",
+          ...(sessionStorage.getItem("convoy.authToken") ? { Authorization: `Bearer ${sessionStorage.getItem("convoy.authToken")}` } : {}),
           },
           body: JSON.stringify({
             adminId: currentRiderId,
@@ -671,6 +672,7 @@ export default function RideDashboard({
           method: "PUT",
           headers: {
             "Content-Type": "application/json",
+          ...(sessionStorage.getItem("convoy.authToken") ? { Authorization: `Bearer ${sessionStorage.getItem("convoy.authToken")}` } : {}),
           },
           body: JSON.stringify({
             adminId: currentRiderId,

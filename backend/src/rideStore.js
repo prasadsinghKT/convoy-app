@@ -210,17 +210,22 @@ async function createSos(rideCode, riderId, details = "", userId = null) {
   });
   if (!member) return { error: "Active crew member not found.", status: 404 };
   if (member.userId && member.userId !== userId) return { error: "Sign in with the account linked to this rider.", status: 403 };
+  const alert = {
+    eventType: "SOS_ALERT",
+    message: `SOS from ${member.name}`,
+    metadata: {
+      details: String(details).slice(0, 500), lat: member.lat, lng: member.lng,
+      emergencyContactName: member.user?.emergencyContactName || null,
+      emergencyContactPhone: member.user?.emergencyContactPhone || null,
+    },
+  };
   await prisma.rideEvent.create({
     data: {
-      rideCode: code, riderId, eventType: "SOS_ALERT", message: `SOS from ${member.name}`,
-      metadata: {
-        details: String(details).slice(0, 500), lat: member.lat, lng: member.lng,
-        emergencyContactName: member.user?.emergencyContactName || null,
-        emergencyContactPhone: member.user?.emergencyContactPhone || null,
-      },
+      rideCode: code, riderId, eventType: alert.eventType, message: alert.message,
+      metadata: { details: alert.metadata.details, lat: alert.metadata.lat, lng: alert.metadata.lng },
     },
   });
-  return { ride: await getRide(code) };
+  return { ride: await getRide(code), alert };
 }
 
 async function setMemberOnline(rideCode, riderId, online) {

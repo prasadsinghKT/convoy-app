@@ -1,237 +1,35 @@
-import { randomInt, randomUUID } from "crypto";
+import { randomInt, randomUUID } from "node:crypto";
+import { prisma } from "./db.js";
 
-const rides = new Map();
+const normalizeCode = (code) => String(code || "").trim().toUpperCase();
 
-function generateRideCode() {
-  let code;
-
-  do {
-    code = `CVY-${randomInt(100, 1000)}`;
-  } while (rides.has(code));
-
-  return code;
+async function generateRideCode() {
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    const code = `CVY-${randomInt(100, 1000)}`;
+    if (!(await prisma.ride.findUnique({ where: { rideCode: code }, select: { rideCode: true } }))) return code;
+  }
+  throw new Error("Could not generate a unique ride code. Try again.");
 }
 
-// CREATE RIDE
-function createRide({ name, destination, creatorName }) {
-  const rideCode = generateRideCode();
-  const rideId = `ride_${randomUUID()}`;
-  const creatorId = `rider_${randomUUID()}`;
+const rideInclude = {
+  members: { orderBy: { joinedAt: "asc" } },
+  exitRequests: { orderBy: { requestedAt: "desc" } },
+  navigation: true,
+};
 
-  const ride = {
-    rideId,
-    rideCode,
-    name: name || "Weekend Ride",
-    destination: destination || "",
-    creatorId,
-
-    // Admin permission is separate from crew role.
-    adminId: creatorId,
-
-    createdAt: Date.now(),
-    members: new Map(),
-    exitRequests: new Map(),
-
-    roles: {
-      leaderId: null,
-      tailEnderId: null,
-    },
-  };
-
-  ride.members.set(creatorId, {
-    riderId: creatorId,
-    name: creatorName || "Rider",
-    role: "member",
-    isAdmin: true,
-    online: false,
-    status: "riding",
-    lat: null,
-    lng: null,
-    speed: null,
-    lastUpdate: null,
-    separated: false,
-    separatedSince: null,
-    leftAt: null,
-  });
-
-  rides.set(rideCode, ride);
-
-  return { ride, creatorId };
-}
-
-// JOIN RIDE
-function joinRide(rideCode, riderName) {
-  const code = String(rideCode || "").trim().toUpperCase();
-  const ride = rides.get(code);
-
+function toPublicRide(ride) {
   if (!ride) return null;
-
-  const riderId = `rider_${randomUUID()}`;
-
-  const member = {
-    riderId,
-    name: riderName || "Rider",
-    role: "member",
-    isAdmin: false,
-    online: false,
-    status: "riding",
-    lat: null,
-    lng: null,
-    speed: null,
-    lastUpdate: null,
-    separated: false,
-    separatedSince: null,
-    leftAt: null,
-  };
-
-  ride.members.set(riderId, member);
-
-  return { ride, riderId };
-}
-
-// ASSIGN CREW ROLE
-function assignMemberRole(
-  rideCode,
-  adminId,
-  targetRiderId,
-  requestedRole
-) {
-  const ride = getRide(rideCode);
-
-  if (!ride) {
-    return { error: "Ride not found.", status: 404 };
-  }
-
-  // Admin permission is checked separately from crew role.
-  if (adminId !== ride.adminId) {
-    return {
-      error: "Only the ride Admin can change crew roles.",
-      status: 403,
-    };
-  }
-
-  if (!["member", "leader", "tailEnder"].includes(requestedRole)) {
-    return {
-      error: "Invalid role.",
-      status: 400,
-    };
-  }
-
-  const target = ride.members.get(targetRiderId);
-
-  if (!target || target.status === "left") {
-    return {
-      error: "Active crew member not found.",
-      status: 404,
-    };
-  }
-
-  // Assign Leader. Clear the previous Leader.
-  if (requestedRole === "leader") {
-    const previousLeaderId = ride.roles.leaderId;
-
-    if (previousLeaderId && previousLeaderId !== targetRiderId) {
-      const previousLeader = ride.members.get(previousLeaderId);
-
-      if (previousLeader && previousLeader.status !== "left") {
-        previousLeader.role = "member";
-      }
-    }
-
-    // A rider cannot be both Leader and Tail Ender.
-    if (ride.roles.tailEnderId === targetRiderId) {
-      ride.roles.tailEnderId = null;
-    }
-
-    ride.roles.leaderId = targetRiderId;
-    target.role = "leader";
-  }
-
-  // Assign Tail Ender. Clear the previous Tail Ender.
-  else if (requestedRole === "tailEnder") {
-    const previousTailEnderId = ride.roles.tailEnderId;
-
-    if (
-      previousTailEnderId &&
-      previousTailEnderId !== targetRiderId
-    ) {
-      const previousTailEnder =
-        ride.members.get(previousTailEnderId);
-
-      if (
-        previousTailEnder &&
-        previousTailEnder.status !== "left"
-      ) {
-        previousTailEnder.role = "member";
-      }
-    }
-
-    // A rider cannot be both Tail Ender and Leader.
-    if (ride.roles.leaderId === targetRiderId) {
-      ride.roles.leaderId = null;
-    }
-
-    ride.roles.tailEnderId = targetRiderId;
-    target.role = "tailEnder";
-  }
-
-  // Change the rider back to Member.
-  else {
-    if (ride.roles.leaderId === targetRiderId) {
-      ride.roles.leaderId = null;
-    }
-
-    if (ride.roles.tailEnderId === targetRiderId) {
-      ride.roles.tailEnderId = null;
-    }
-
-    target.role = "member";
-  }
-
-  return { ride, member: target };
-}
-
-// GET RIDE
-function getRide(rideCode) {
-  return (
-    rides.get(String(rideCode || "").trim().toUpperCase()) ||
-    null
-  );
-}
-
-// MARK MEMBER LEFT
-function markMemberLeft(rideCode, riderId) {
-  const ride = getRide(rideCode);
-
-  if (!ride) return null;
-
-  const member = ride.members.get(riderId);
-
-  if (!member) return null;
-
-  member.status = "left";
-  member.online = false;
-  member.lat = null;
-  member.lng = null;
-  member.speed = null;
-  member.lastUpdate = null;
-  member.leftAt = Date.now();
-
-  if (ride.roles.leaderId === riderId) {
-    ride.roles.leaderId = null;
-  }
-
-  if (ride.roles.tailEnderId === riderId) {
-    ride.roles.tailEnderId = null;
-  }
-
-  member.role = "member";
-
-  return { ride, member };
-}
-
-// PUBLIC RIDE DATA
-function ridePublicView(ride) {
+  const members = (ride.members || []).map((member) => ({
+    ...member,
+    lastUpdate: member.lastUpdate ? new Date(member.lastUpdate).getTime() : null,
+    separatedSince: member.separatedSince ? new Date(member.separatedSince).getTime() : null,
+    leftAt: member.leftAt ? new Date(member.leftAt).getTime() : null,
+    joinedAt: member.joinedAt ? new Date(member.joinedAt).getTime() : null,
+    isAdmin: member.riderId === ride.adminId,
+    isCreator: member.riderId === ride.creatorId,
+  }));
+  const leader = members.find((member) => member.role === "leader");
+  const tailEnder = members.find((member) => member.role === "tailEnder");
   return {
     rideId: ride.rideId,
     rideCode: ride.rideCode,
@@ -239,31 +37,162 @@ function ridePublicView(ride) {
     destination: ride.destination,
     creatorId: ride.creatorId,
     adminId: ride.adminId,
-
-    roles: { ...ride.roles },
-
-    members: Array.from(ride.members.values()).map((member) => ({
-      ...member,
-      role:
-        member.riderId === ride.roles.leaderId
-          ? "leader"
-          : member.riderId === ride.roles.tailEnderId
-            ? "tailEnder"
-            : "member",
-
-      isAdmin: member.riderId === ride.adminId,
-      isCreator: member.riderId === ride.creatorId,
+    createdAt: new Date(ride.createdAt).getTime(),
+    startedAt: ride.startedAt ? new Date(ride.startedAt).getTime() : null,
+    endedAt: ride.endedAt ? new Date(ride.endedAt).getTime() : null,
+    status: ride.status,
+    roles: { leaderId: leader?.riderId || null, tailEnderId: tailEnder?.riderId || null },
+    members,
+    exitRequests: (ride.exitRequests || []).map((request) => ({
+      ...request,
+      requestedAt: new Date(request.requestedAt).getTime(),
+      reviewedAt: request.reviewedAt ? new Date(request.reviewedAt).getTime() : null,
     })),
-
-    exitRequests: Array.from(ride.exitRequests.values()),
+    navigation: ride.navigation ? {
+      ...ride.navigation,
+      updatedAt: new Date(ride.navigation.updatedAt).getTime(),
+    } : null,
   };
 }
 
+async function createRide({ name, destination, creatorName }) {
+  const rideCode = await generateRideCode();
+  const rideId = `ride_${randomUUID()}`;
+  const creatorId = `rider_${randomUUID()}`;
+  const ride = await prisma.ride.create({
+    data: {
+      rideId, rideCode,
+      name: String(name || "Weekend Ride").trim(),
+      destination: String(destination || "").trim(),
+      creatorId, adminId: creatorId,
+      members: { create: {
+        riderId: creatorId,
+        name: String(creatorName || "Rider").trim(),
+        role: "member",
+        isAdmin: true,
+      } },
+      events: { create: {
+        riderId: creatorId,
+        eventType: "RIDE_CREATED",
+        message: "Ride session created",
+      } },
+    },
+    include: rideInclude,
+  });
+  return { ride: toPublicRide(ride), creatorId };
+}
+
+async function joinRide(rideCode, riderName) {
+  const code = normalizeCode(rideCode);
+  const existing = await prisma.ride.findUnique({
+    where: { rideCode: code },
+    select: { rideCode: true, status: true },
+  });
+  if (!existing || existing.status !== "active") return null;
+  const riderId = `rider_${randomUUID()}`;
+  const name = String(riderName || "Rider").trim();
+  await prisma.$transaction([
+    prisma.rideMember.create({ data: { riderId, rideCode: code, name } }),
+    prisma.rideEvent.create({
+      data: { rideCode: code, riderId, eventType: "RIDER_JOINED", message: `${name} joined the ride` },
+    }),
+  ]);
+  return { ride: await getRide(code), riderId };
+}
+
+async function getRide(rideCode) {
+  const ride = await prisma.ride.findUnique({
+    where: { rideCode: normalizeCode(rideCode) },
+    include: rideInclude,
+  });
+  return toPublicRide(ride);
+}
+
+async function assignMemberRole(rideCode, adminId, targetRiderId, requestedRole) {
+  const code = normalizeCode(rideCode);
+  const ride = await prisma.ride.findUnique({
+    where: { rideCode: code }, include: { members: true },
+  });
+  if (!ride) return { error: "Ride not found.", status: 404 };
+  if (adminId !== ride.adminId) return { error: "Only the ride Admin can change crew roles.", status: 403 };
+  if (!["member", "leader", "tailEnder"].includes(requestedRole)) return { error: "Invalid role.", status: 400 };
+  const target = ride.members.find((member) => member.riderId === targetRiderId);
+  if (!target || target.status === "left") return { error: "Active crew member not found.", status: 404 };
+
+  await prisma.$transaction(async (tx) => {
+    if (requestedRole !== "member") {
+      await tx.rideMember.updateMany({
+        where: { rideCode: code, role: requestedRole, riderId: { not: targetRiderId } },
+        data: { role: "member" },
+      });
+    }
+    await tx.rideMember.update({ where: { riderId: targetRiderId }, data: { role: requestedRole } });
+    await tx.rideEvent.create({
+      data: {
+        rideCode: code, riderId: targetRiderId, eventType: "ROLE_UPDATED",
+        message: `Crew role changed to ${requestedRole}`,
+        metadata: { role: requestedRole, changedBy: adminId },
+      },
+    });
+  });
+  return { ride: await getRide(code) };
+}
+
+async function markMemberLeft(rideCode, riderId) {
+  const code = normalizeCode(rideCode);
+  const member = await prisma.rideMember.findFirst({ where: { rideCode: code, riderId } });
+  if (!member) return null;
+  await prisma.$transaction([
+    prisma.rideMember.update({
+      where: { riderId },
+      data: { status: "left", online: false, lat: null, lng: null, speed: null, lastUpdate: null, leftAt: new Date(), role: "member" },
+    }),
+    prisma.rideEvent.create({
+      data: { rideCode: code, riderId, eventType: "RIDER_LEFT", message: `${member.name} left the ride` },
+    }),
+  ]);
+  return { ride: await getRide(code) };
+}
+
+async function updateNavigation(rideCode, adminId, navigation) {
+  const code = normalizeCode(rideCode);
+  const ride = await prisma.ride.findUnique({ where: { rideCode: code } });
+  if (!ride) return { error: "Ride not found.", status: 404 };
+  if (adminId !== ride.adminId) return { error: "Only the ride Admin can update navigation.", status: 403 };
+  await prisma.$transaction([
+    prisma.rideNavigation.upsert({
+      where: { rideCode: code },
+      create: { rideCode: code, ...navigation },
+      update: navigation,
+    }),
+    prisma.rideEvent.create({
+      data: {
+        rideCode: code, riderId: adminId, eventType: "NAVIGATION_SHARED",
+        message: "Admin shared a destination and route",
+        metadata: { destination: navigation.destinationName },
+      },
+    }),
+  ]);
+  return { ride: await getRide(code) };
+}
+
+async function setMemberOnline(rideCode, riderId, online) {
+  const result = await prisma.rideMember.updateMany({
+    where: { rideCode: normalizeCode(rideCode), riderId, status: "riding" },
+    data: { online },
+  });
+  return result.count ? getRide(rideCode) : null;
+}
+
+async function updateMemberLocation(rideCode, riderId, { lat, lng, speed }) {
+  const result = await prisma.rideMember.updateMany({
+    where: { rideCode: normalizeCode(rideCode), riderId, status: "riding" },
+    data: { lat, lng, speed: speed == null ? null : speed, lastUpdate: new Date(), online: true },
+  });
+  return result.count ? getRide(rideCode) : null;
+}
+
 export {
-  createRide,
-  joinRide,
-  getRide,
-  markMemberLeft,
-  assignMemberRole,
-  ridePublicView,
+  createRide, joinRide, getRide, markMemberLeft, assignMemberRole,
+  updateNavigation, setMemberOnline, updateMemberLocation,
 };

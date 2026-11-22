@@ -18,6 +18,7 @@ export default function App() {
   const [authBusy, setAuthBusy] = useState(false);
   const [emergencyContactName, setEmergencyContactName] = useState("");
   const [emergencyContactPhone, setEmergencyContactPhone] = useState("");
+  const [accountRides, setAccountRides] = useState([]);
 
   const [riderName, setRiderName] = useState("");
   const [rideName, setRideName] = useState("Weekend Ride");
@@ -48,6 +49,15 @@ export default function App() {
       })
       .catch(() => sessionStorage.removeItem(AUTH_TOKEN_KEY));
   }, []);
+
+  useEffect(() => {
+    if (authMode !== "profile" || !account) return;
+    const token = sessionStorage.getItem(AUTH_TOKEN_KEY);
+    fetch(`${API}/api/auth/rides`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((response) => response.ok ? response.json() : { rides: [] })
+      .then((data) => setAccountRides(data.rides || []))
+      .catch(() => setAccountRides([]));
+  }, [authMode, account]);
 
   useEffect(() => {
     if (!authMode || !GOOGLE_CLIENT_ID) return;
@@ -415,6 +425,13 @@ export default function App() {
             <button className="close-button" onClick={() => { setAuthMode(null); setError(""); }}>×</button>
             {authMode === "profile" ? <>
               <h2>Your CONVOY account</h2><p>{account?.email}</p>
+              <div className="account-history">
+                <h3>Recent rides</h3>
+                {accountRides.length ? accountRides.map((ride) => <div className="account-history-row" key={ride.rideCode}>
+                  <div><strong>{ride.name}</strong><small>{ride.destination || "Destination not set"} · {ride.role}</small></div>
+                  <span>{ride.status}</span>
+                </div>) : <p>Your account-linked rides will appear here.</p>}
+              </div>
               <form onSubmit={saveEmergencyContact}>
                 <label>Emergency contact name</label>
                 <input value={emergencyContactName} onChange={(event) => setEmergencyContactName(event.target.value)} placeholder="Contact person" />

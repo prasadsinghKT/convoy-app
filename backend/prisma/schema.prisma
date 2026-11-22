@@ -1,0 +1,118 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Ride {
+  rideId      String   @id
+  rideCode    String   @unique
+  name        String
+  destination String   @default("")
+  creatorId   String
+  adminId     String
+  status      String   @default("active")
+  createdAt   DateTime @default(now())
+  startedAt   DateTime?
+  endedAt     DateTime?
+
+  members       RideMember[]
+  navigation    RideNavigation?
+  exitRequests  ExitRequest[]
+  events        RideEvent[]
+  locations     LocationHistory[]
+
+  @@index([createdAt])
+  @@index([status])
+}
+
+model RideMember {
+  riderId       String   @id
+  rideCode      String
+  name          String
+  role          String   @default("member")
+  isAdmin       Boolean  @default(false)
+  online        Boolean  @default(false)
+  status        String   @default("riding")
+  lat           Float?
+  lng           Float?
+  speed         Float?
+  lastUpdate    DateTime?
+  separated     Boolean  @default(false)
+  separatedSince DateTime?
+  separationType String?
+  separationDistance Float?
+  joinedAt      DateTime @default(now())
+  leftAt        DateTime?
+
+  ride          Ride     @relation(fields: [rideCode], references: [rideCode], onDelete: Cascade)
+  exitRequests  ExitRequest[]
+  locations     LocationHistory[]
+
+  @@unique([rideCode, riderId])
+  @@index([rideCode, status])
+}
+
+model RideNavigation {
+  id              String   @id @default(cuid())
+  rideCode        String   @unique
+  destination     String
+  destinationName String
+  destinationLat  Float
+  destinationLng  Float
+  route           Json
+  distance        Float?
+  duration        Float?
+  updatedAt       DateTime @updatedAt
+
+  ride            Ride     @relation(fields: [rideCode], references: [rideCode], onDelete: Cascade)
+}
+
+model ExitRequest {
+  id          String   @id @default(cuid())
+  rideCode    String
+  riderId     String
+  status      String   @default("pending")
+  requestedAt DateTime @default(now())
+  reviewedAt  DateTime?
+  reviewedBy  String?
+
+  ride        Ride       @relation(fields: [rideCode], references: [rideCode], onDelete: Cascade)
+  member      RideMember @relation(fields: [riderId], references: [riderId], onDelete: Cascade)
+
+  @@index([rideCode, status])
+}
+
+model RideEvent {
+  id        String   @id @default(cuid())
+  rideCode  String
+  riderId   String?
+  eventType String
+  message   String
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  ride      Ride     @relation(fields: [rideCode], references: [rideCode], onDelete: Cascade)
+
+  @@index([rideCode, createdAt])
+  @@index([riderId])
+}
+
+model LocationHistory {
+  id        String   @id @default(cuid())
+  rideCode  String
+  riderId   String
+  lat       Float
+  lng       Float
+  speed     Float?
+  recordedAt DateTime @default(now())
+
+  ride      Ride       @relation(fields: [rideCode], references: [rideCode], onDelete: Cascade)
+  member    RideMember @relation(fields: [riderId], references: [riderId], onDelete: Cascade)
+
+  @@index([rideCode, recordedAt])
+  @@index([riderId, recordedAt])
+}

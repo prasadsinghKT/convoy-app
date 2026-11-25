@@ -471,8 +471,8 @@ export default function App() {
 
 
       {authMode && (
-        <div className={`account-modal-backdrop ${authMode === "welcome" ? "welcome-backdrop" : ""}`}>
-          <section className={`account-modal ${authMode === "welcome" ? "welcome-modal" : ""}`}>
+        <div className={`account-modal-backdrop ${authMode === "welcome" ? "welcome-backdrop" : ""} ${["login", "register"].includes(authMode) ? "auth-screen-backdrop" : ""}`}>
+          <section className={`account-modal ${authMode === "welcome" ? "welcome-modal" : ""} ${["login", "register"].includes(authMode) ? "auth-screen-card" : ""}`}>
             {authMode !== "welcome" && <button className="close-button" onClick={() => { setAuthMode(null); setError(""); }}>×</button>}
             {authMode === "welcome" ? <div className="welcome-content">
               <div className="welcome-symbol">◉</div>

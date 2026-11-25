@@ -528,7 +528,7 @@ export default function App() {
                     <span>{ride.status}</span>
                   </div>) : <p>Your account-linked rides will appear here.</p>}
                 </div>
-                <button type="button" className="submit-button" onClick={() => { setProfileName(account?.name || ""); setBikeBrand(account?.bikeBrand || ""); setBikeModel(account?.bikeModel || ""); setBikeType(account?.bikeType || ""); setAuthMode("rider-profile"); setError(""); }}>Rider Profile</button>
+                <button type="button" className="submit-button" onClick={() => { setAuthMode("rider-profile-summary"); setError(""); }}>Rider Profile</button>
                 <button type="button" className="submit-button" onClick={() => { setAuthMode("emergency-contact"); setError(""); }}>Emergency Contact</button>
               </> : authMode === "rider-profile-summary" ? <>
                 <h2>Rider Profile</h2>

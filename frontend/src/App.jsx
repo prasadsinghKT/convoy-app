@@ -248,6 +248,7 @@ export default function App() {
           className="nav-button"
           onClick={() => {
             setMode("create");
+            setShowMyRides(false);
             setError("");
           }}
         >

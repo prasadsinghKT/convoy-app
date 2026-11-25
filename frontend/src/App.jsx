@@ -493,7 +493,7 @@ export default function App() {
         <div className="nav-actions">
           {account ? <>
             <button className="account-link" onClick={() => setAuthMode("profile")}>My Rides</button>
-            <button className="account-chip" onClick={() => setAuthMode("profile")}>{account.name}</button>
+            <button className="account-chip" onClick={() => { setProfileName(account?.name || ""); setBikeBrand(account?.bikeBrand || ""); setBikeModel(account?.bikeModel || ""); setBikeType(account?.bikeType || ""); setAuthMode("rider-profile"); setError(""); }}>{account.name}</button>
             <button className="nav-button" onClick={signOut}>Sign out</button>
           </> : <button className="account-link" onClick={() => setAuthMode("login")}>Sign in</button>}
           <button className="nav-button" onClick={() => { if (!account) { setAuthMode("welcome"); return; } setMode("create"); setError(""); }}>Start a Ride →</button>
@@ -513,7 +513,7 @@ export default function App() {
               <button className="submit-button welcome-primary" onClick={() => { setAuthMode("register"); setError(""); }}>Create your account <span>→</span></button>
               <button className="welcome-secondary" onClick={() => { setAuthMode("login"); setError(""); }}>Already have an account? <strong>Sign in</strong></button>
               <div className="welcome-footnote"><span>⌁</span> Made for the journey</div>
-            </div> : ["profile", "emergency-contact"].includes(authMode) ? <>
+            </div> : ["profile", "emergency-contact", "rider-profile"].includes(authMode) ? <>
               {authMode === "profile" ? <>
                 <h2>My Rides</h2><p>{account?.email}</p>
                 <div className="account-history">

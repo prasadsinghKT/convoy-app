@@ -335,6 +335,7 @@ export default function RideDashboard({
   // DESTINATION
   const [destination, setDestination] = useState("");
   const [destinationName, setDestinationName] = useState("");
+  const [stops, setStops] = useState([]);
   const [suggestions, setSuggestions] = useState([]);
   const [selectedDestination, setSelectedDestination] = useState(null);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -355,6 +356,7 @@ export default function RideDashboard({
     setDuration(navigation.duration ?? null);
     setDestination(navigation.destination || "");
     setDestinationName(navigation.destinationName || "");
+    setStops(Array.isArray(navigation.stops) ? navigation.stops : []);
     setSelectedDestination({
       lat: navigation.destinationLat,
       lng: navigation.destinationLng,
@@ -568,59 +570,23 @@ export default function RideDashboard({
     setNotice("Searching for destination...");
 
     try {
-      let destinationResult;
-
-      if (selectedDestination) {
-        destinationResult = {
-          lat: selectedDestination.lat,
-          lon: selectedDestination.lng,
-          display_name: [
-            selectedDestination.name,
-            selectedDestination.address,
-          ].filter(Boolean).join(", "),
-        };
-      } else {
-        const searchUrl =
-          `https://photon.komoot.io/api/?q=${encodeURIComponent(
-            destination.trim()
-          )}&limit=1&lang=en`;
-
-        const searchResponse = await fetch(searchUrl);
-
-        if (!searchResponse.ok) {
-          throw new Error("Destination search failed.");
-        }
-
-        const searchResults = await searchResponse.json();
-        const firstFeature = searchResults.features?.[0];
-
-        if (!firstFeature) {
-          throw new Error("Destination not found.");
-        }
-
-        destinationResult = {
-          lat: firstFeature.geometry.coordinates[1],
-          lon: firstFeature.geometry.coordinates[0],
-          display_name: [
-            firstFeature.properties.name,
-            firstFeature.properties.city,
-            firstFeature.properties.state,
-            firstFeature.properties.country,
-          ].filter(Boolean).join(", "),
-        };
-      }
-
+      const geocode = async (query, selected = null) => {
+        if (selected) return { lat: Number(selected.lat), lon: Number(selected.lng), display_name: [selected.name, selected.address].filter(Boolean).join(", ") };
+        const response = await fetch("https://photon.komoot.io/api/?q=" + encodeURIComponent(query) + "&limit=1&lang=en");
+        if (!response.ok) throw new Error("Could not search for " + query + ".");
+        const data = await response.json();
+        const feature = data.features?.[0];
+        if (!feature) throw new Error("Place not found: " + query);
+        return { lat: Number(feature.geometry.coordinates[1]), lon: Number(feature.geometry.coordinates[0]), display_name: [feature.properties.name, feature.properties.city, feature.properties.state, feature.properties.country].filter(Boolean).join(", ") };
+      };
+      const destinationResult = await geocode(destination.trim(), selectedDestination);
+      const resolvedStops = [];
+      for (const stop of stops.filter((item) => item.trim())) resolvedStops.push(await geocode(stop.trim()));
       const destinationLat = Number(destinationResult.lat);
       const destinationLng = Number(destinationResult.lon);
-
       setDestinationName(destinationResult.display_name);
-
-      const routeUrl =
-        `https://router.project-osrm.org/route/v1/driving/` +
-        `${location.lng},${location.lat};` +
-        `${destinationLng},${destinationLat}` +
-        `?overview=full&geometries=geojson`;
-
+      const waypoints = [[location.lng, location.lat], ...resolvedStops.map((stop) => [stop.lon, stop.lat]), [destinationLng, destinationLat]];
+      const routeUrl = "https://router.project-osrm.org/route/v1/driving/" + waypoints.map(([lng, lat]) => lng + "," + lat).join(";") + "?overview=full&geometries=geojson";
       const routeResponse = await fetch(routeUrl);
 
       if (!routeResponse.ok) {
@@ -670,6 +636,7 @@ export default function RideDashboard({
             destinationName: destinationResult.display_name,
             destinationLat,
             destinationLng,
+            stops: resolvedStops.map((stop) => ({ name: stop.display_name, lat: stop.lat, lng: stop.lon })),
             route: routeCoordinates,
             distance: calculatedDistance,
             duration: calculatedDuration,
@@ -1003,6 +970,21 @@ export default function RideDashboard({
                   ))}
                 </div>
               )}
+            </div>
+
+            <div className="route-stops">
+              <div className="route-stops-heading">
+                <strong>Stops along the way</strong>
+                <button type="button" className="secondary-button" onClick={() => setStops((current) => [...current, ""])} disabled={stops.length >= 5}>+ Add stop</button>
+              </div>
+              {stops.map((stop, index) => (
+                <div className="route-stop-input" key={index}>
+                  <span>{index + 1}</span>
+                  <input value={stop} onChange={(event) => setStops((current) => current.map((value, i) => i === index ? event.target.value : value))} placeholder={"Stop " + (index + 1) + " (optional)"} aria-label={"Stop " + (index + 1)} />
+                  <button type="button" aria-label={"Remove stop " + (index + 1)} onClick={() => setStops((current) => current.filter((_, i) => i !== index))}>×</button>
+                </div>
+              ))}
+              <small>Up to 5 stops, routed in the order listed.</small>
             </div>
 
             <button

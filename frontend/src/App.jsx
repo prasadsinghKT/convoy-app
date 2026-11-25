@@ -550,8 +550,12 @@ export default function App() {
             type="button"
             className="ride-card create-card"
             onClick={() => {
-              setMode("create");
               setError("");
+              if (!account) {
+                setAuthMode("welcome");
+                return;
+              }
+              setMode("create");
             }}
           >
             <div className="card-icon">＋</div>

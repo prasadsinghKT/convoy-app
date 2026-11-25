@@ -4,7 +4,7 @@ import { io } from "socket.io-client";
 import RideDashboard from "./RideDashboard";
 import "./App.css";
 
-const API = "http://localhost:4000";
+const API = import.meta.env.VITE_API_URL || "https://convoy-app-lzd3.onrender.com";
 const HISTORY_KEY = "convoy.myRides.v1";
 
 function readRideHistory() {
@@ -132,7 +132,8 @@ export default function App() {
 
       setRide(data.ride);
       setRiderId(data.riderId);
-      setMembers(data.ride.members || []);\n      setRideHistory(rememberRide(data.ride, data.riderId, riderName.trim()));
+      setMembers(data.ride.members || []);
+      setRideHistory(rememberRide(data.ride, data.riderId, riderName.trim()));
     } catch (err) {
       setError(err.message || "Unable to create ride.");
     } finally {

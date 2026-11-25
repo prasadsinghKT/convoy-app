@@ -22,6 +22,7 @@ export default function App() {
   const [bikeBrand, setBikeBrand] = useState("");
   const [bikeModel, setBikeModel] = useState("");
   const [bikeType, setBikeType] = useState("");
+  const [bikeTypeOpen, setBikeTypeOpen] = useState(false);
   const [accountRides, setAccountRides] = useState([]);
 
   const [riderName, setRiderName] = useState("");
@@ -536,10 +537,37 @@ export default function App() {
                   <label>Bike model</label>
                   <input value={bikeModel} onChange={(event) => setBikeModel(event.target.value)} placeholder="e.g. Himalayan 450" maxLength={80} />
                   <label>Bike type</label>
-                  <select value={bikeType} onChange={(event) => setBikeType(event.target.value)}>
-                    <option value="">Choose bike type (optional)</option>
-                    {["Sport", "Cruiser", "Touring", "Adventure", "Commuter", "Other"].map((type) => <option key={type} value={type}>{type}</option>)}
-                  </select>
+                  <div className="profile-select-wrap" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setBikeTypeOpen(false); }}>
+                    <button
+                      type="button"
+                      className={`profile-select-trigger ${bikeTypeOpen ? "is-open" : ""}`}
+                      aria-haspopup="listbox"
+                      aria-expanded={bikeTypeOpen}
+                      onClick={() => setBikeTypeOpen((open) => !open)}
+                      onKeyDown={(event) => { if (event.key === "Escape") setBikeTypeOpen(false); if (event.key === "ArrowDown") { event.preventDefault(); setBikeTypeOpen(true); } }}
+                    >
+                      <span className={bikeType ? "" : "placeholder"}>{bikeType || "Choose bike type (optional)"}</span>
+                      <span className="profile-select-chevron" aria-hidden="true">⌄</span>
+                    </button>
+                    {bikeTypeOpen && (
+                      <div className="profile-select-menu" role="listbox" aria-label="Bike type">
+                        {["Sport", "Cruiser", "Touring", "Adventure", "Commuter", "Other"].map((type) => (
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={bikeType === type}
+                            className={`profile-select-option ${bikeType === type ? "selected" : ""}`}
+                            key={type}
+                            onClick={() => { setBikeType(type); setBikeTypeOpen(false); }}
+                          >
+                            <span>{type}</span>
+                            {bikeType === type && <span className="profile-select-check" aria-hidden="true">✓</span>}
+                          </button>
+                        ))}
+                        <button type="button" className="profile-select-clear" onClick={() => { setBikeType(""); setBikeTypeOpen(false); }}>Clear selection</button>
+                      </div>
+                    )}
+                  </div>
                   <button className="submit-button" disabled={authBusy}>{authBusy ? "Saving..." : "Save rider profile"}</button>
                 </form>
                 <button type="button" className="auth-switch" onClick={() => { setAuthMode("profile"); setError(""); }}>Back to My Rides</button>

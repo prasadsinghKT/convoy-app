@@ -460,7 +460,11 @@ export default function App() {
         </div>
 
         <div className="nav-actions">
-          {account ? <><button className="account-chip" onClick={() => setAuthMode("profile")}>{account.name}</button><button className="nav-button" onClick={signOut}>Sign out</button></> : <button className="account-link" onClick={() => setAuthMode("login")}>Sign in</button>}
+          {account ? <>
+            <button className="account-link" onClick={() => setAuthMode("profile")}>My Rides</button>
+            <button className="account-chip" onClick={() => setAuthMode("profile")}>{account.name}</button>
+            <button className="nav-button" onClick={signOut}>Sign out</button>
+          </> : <button className="account-link" onClick={() => setAuthMode("login")}>Sign in</button>}
           <button className="nav-button" onClick={() => { if (!account) { setAuthMode("welcome"); return; } setMode("create"); setError(""); }}>Start a Ride →</button>
         </div>
       </nav>

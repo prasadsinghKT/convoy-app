@@ -644,3 +644,18 @@ footer {
 .create-destination-results button:hover{background:#f3f7f0}
 .create-destination-results small,.create-route-hint{font-size:11px;color:#7b877b}
 .create-route-hint{margin:4px 0 10px;line-height:1.5}
+
+
+/* Ordered optional stops in ride creation */
+.create-stops { margin-top: 18px; padding: 14px; border: 1px solid #e3e8df; border-radius: 12px; background: #fbfcf8; }
+.create-stops-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.create-stops-heading > div { display: flex; flex-direction: column; gap: 4px; }
+.create-stops-heading strong { color: #294634; font-size: 13px; }
+.create-stops-heading small { color: #7b877b; font-size: 11px; }
+.add-stop-button { flex-shrink: 0; border: 1px solid #cbd8c9; border-radius: 8px; padding: 8px 10px; background: #edf3e9; color: #294634; font-size: 12px; font-weight: 600; }
+.add-stop-button:disabled { opacity: .45; cursor: not-allowed; }
+.create-stop-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; margin-top: 12px; }
+.create-stop-row label { grid-column: 1 / -1; margin: 0; font-size: 12px; }
+.create-stop-row input { min-width: 0; }
+.remove-stop-button { border: 0; padding: 8px 2px; background: transparent; color: #9b4038; font-size: 12px; }
+@media (max-width: 420px) { .create-stops { padding: 11px; } .create-stops-heading { align-items: flex-start; } .add-stop-button { padding: 7px 8px; } }

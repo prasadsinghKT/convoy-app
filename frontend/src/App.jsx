@@ -22,6 +22,8 @@ export default function App() {
   const [bikeBrand, setBikeBrand] = useState("");
   const [bikeModel, setBikeModel] = useState("");
   const [bikeType, setBikeType] = useState("");
+  const [ridingExperience, setRidingExperience] = useState("");
+  const [experienceOpen, setExperienceOpen] = useState(false);
   const [bikeTypeOpen, setBikeTypeOpen] = useState(false);
   const [accountRides, setAccountRides] = useState([]);
 
@@ -75,6 +77,7 @@ export default function App() {
         setBikeBrand(user.bikeBrand || "");
         setBikeModel(user.bikeModel || "");
         setBikeType(user.bikeType || "");
+        setRidingExperience(user.ridingExperience || "");
       })
       .catch(() => sessionStorage.removeItem(AUTH_TOKEN_KEY));
   }, []);
@@ -125,6 +128,7 @@ export default function App() {
     setBikeBrand(data.user.bikeBrand || "");
     setBikeModel(data.user.bikeModel || "");
     setBikeType(data.user.bikeType || "");
+    setRidingExperience(data.user.ridingExperience || "");
     setAuthMode(null); setAuthPassword(""); setError("");
   }
 
@@ -164,13 +168,13 @@ export default function App() {
       const response = await fetch(`${API}/api/auth/rider-profile`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ name: profileName, bikeBrand, bikeModel, bikeType }),
+        body: JSON.stringify({ name: profileName, bikeBrand, bikeModel, bikeType, ridingExperience }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not save rider profile.");
       setAccount(data.user);
       setRiderName(data.user.name || "");
-      setAuthMode("profile");
+      setAuthMode("rider-profile-summary");
       setError("Rider profile saved.");
     } catch (error) { setError(error.message); }
     finally { setAuthBusy(false); }
@@ -494,7 +498,7 @@ export default function App() {
         <div className="nav-actions">
           {account ? <>
             <button className="account-link" onClick={() => setAuthMode("profile")}>My Rides</button>
-            <button className="account-chip" onClick={() => { setProfileName(account?.name || ""); setBikeBrand(account?.bikeBrand || ""); setBikeModel(account?.bikeModel || ""); setBikeType(account?.bikeType || ""); setAuthMode("rider-profile"); setError(""); }}>{account.name}</button>
+            <button className="account-chip" onClick={() => { setAuthMode("rider-profile-summary"); setError(""); }}>{account.name}</button>
             <button className="nav-button" onClick={signOut}>Sign out</button>
           </> : <button className="account-link" onClick={() => setAuthMode("login")}>Sign in</button>}
           <button className="nav-button" onClick={() => { if (!account) { setAuthMode("welcome"); return; } setMode("create"); setError(""); }}>Start a Ride →</button>
@@ -514,7 +518,7 @@ export default function App() {
               <button className="submit-button welcome-primary" onClick={() => { setAuthMode("register"); setError(""); }}>Create your account <span>→</span></button>
               <button className="welcome-secondary" onClick={() => { setAuthMode("login"); setError(""); }}>Already have an account? <strong>Sign in</strong></button>
               <div className="welcome-footnote"><span>⌁</span> Made for the journey</div>
-            </div> : ["profile", "emergency-contact", "rider-profile"].includes(authMode) ? <>
+            </div> : ["profile", "emergency-contact", "rider-profile", "rider-profile-summary"].includes(authMode) ? <>
               {authMode === "profile" ? <>
                 <h2>My Rides</h2><p>{account?.email}</p>
                 <div className="account-history">
@@ -526,8 +530,32 @@ export default function App() {
                 </div>
                 <button type="button" className="submit-button" onClick={() => { setProfileName(account?.name || ""); setBikeBrand(account?.bikeBrand || ""); setBikeModel(account?.bikeModel || ""); setBikeType(account?.bikeType || ""); setAuthMode("rider-profile"); setError(""); }}>Rider Profile</button>
                 <button type="button" className="submit-button" onClick={() => { setAuthMode("emergency-contact"); setError(""); }}>Emergency Contact</button>
-              </> : authMode === "rider-profile" ? <>
+              </> : authMode === "rider-profile-summary" ? <>
                 <h2>Rider Profile</h2>
+                <p>Your rider details, ready for the next ride.</p>
+                <div className="rider-profile-summary">
+                  <div className="rider-profile-summary-heading">
+                    <span className="rider-profile-avatar">{(account?.name || "R").trim().charAt(0).toUpperCase()}</span>
+                    <div><strong>{account?.name || "Rider"}</strong><small>{account?.email || ""}</small></div>
+                  </div>
+                  <div className="rider-profile-details">
+                    <div><span>Bike</span><strong>{[account?.bikeBrand, account?.bikeModel].filter(Boolean).join(" ") || "Not added yet"}</strong></div>
+                    <div><span>Bike type</span><strong>{account?.bikeType || "Not set"}</strong></div>
+                    <div><span>Riding experience</span><strong>{account?.ridingExperience || "Not set"}</strong></div>
+                  </div>
+                </div>
+                <button type="button" className="submit-button" onClick={() => {
+                  setProfileName(account?.name || "");
+                  setBikeBrand(account?.bikeBrand || "");
+                  setBikeModel(account?.bikeModel || "");
+                  setBikeType(account?.bikeType || "");
+                  setRidingExperience(account?.ridingExperience || "");
+                  setAuthMode("rider-profile");
+                  setError("");
+                }}>Update profile</button>
+                <button type="button" className="auth-switch" onClick={() => { setAuthMode("profile"); setError(""); }}>Back to My Rides</button>
+              </> : authMode === "rider-profile" ? <>
+                <h2>Update Rider Profile</h2>
                 <p>Add your bike details so your crew can recognize you on the ride.</p>
                 <form onSubmit={saveRiderProfile}>
                   <label>Display name</label>
@@ -568,9 +596,23 @@ export default function App() {
                       </div>
                     )}
                   </div>
-                  <button className="submit-button" disabled={authBusy}>{authBusy ? "Saving..." : "Save rider profile"}</button>
+                  <label>Riding experience</label>
+                  <div className="profile-select-wrap" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setExperienceOpen(false); }}>
+                    <button type="button" className={`profile-select-trigger ${experienceOpen ? "is-open" : ""}`}
+                      aria-haspopup="listbox" aria-expanded={experienceOpen}
+                      onClick={() => setExperienceOpen((open) => !open)}
+                      onKeyDown={(event) => { if (event.key === "Escape") setExperienceOpen(false); if (event.key === "ArrowDown") { event.preventDefault(); setExperienceOpen(true); } }}>
+                      <span className={ridingExperience ? "" : "placeholder"}>{ridingExperience || "Choose experience (optional)"}</span>
+                      <span className="profile-select-chevron" aria-hidden="true">⌄</span>
+                    </button>
+                    {experienceOpen && <div className="profile-select-menu" role="listbox" aria-label="Riding experience">
+                      {["Beginner", "Intermediate", "Experienced"].map((level) => <button type="button" role="option" aria-selected={ridingExperience === level} className={`profile-select-option ${ridingExperience === level ? "selected" : ""}`} key={level} onClick={() => { setRidingExperience(level); setExperienceOpen(false); }}><span>{level}</span>{ridingExperience === level && <span className="profile-select-check" aria-hidden="true">✓</span>}</button>)}
+                      <button type="button" className="profile-select-clear" onClick={() => { setRidingExperience(""); setExperienceOpen(false); }}>Clear selection</button>
+                    </div>}
+                  </div>
+                  <button className="submit-button" disabled={authBusy}>{authBusy ? "Saving..." : "Save changes"}</button>
                 </form>
-                <button type="button" className="auth-switch" onClick={() => { setAuthMode("profile"); setError(""); }}>Back to My Rides</button>
+                <button type="button" className="auth-switch" onClick={() => { setAuthMode("rider-profile-summary"); setError(""); }}>Back to profile</button>
               </> : <>
                 <h2>Emergency Contact</h2>
                 <p>Keep someone you trust listed for your rides.</p>

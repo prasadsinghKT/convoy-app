@@ -175,7 +175,7 @@ export default function App() {
       setAccount(data.user);
       setRiderName(data.user.name || "");
       setAuthMode("rider-profile-summary");
-      setError("Rider profile saved.");
+      setError("");
     } catch (error) { setError(error.message); }
     finally { setAuthBusy(false); }
   }

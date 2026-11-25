@@ -1537,3 +1537,79 @@ h1 span { color:#d4b56e; }
 .rider-profile-details > div:last-child { border-bottom: 0; padding-bottom: 0; }
 .rider-profile-details span { color: #aaa596; font-size: 13px; }
 .rider-profile-details strong { color: #e8e1d3; font-size: 13px; text-align: right; overflow-wrap: anywhere; }
+
+
+/* Mobile WebView layout guard: keep the auth screen inside the device viewport. */
+html, body, #root {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+.auth-screen-backdrop {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  overflow-y: auto;
+  overflow-x: clip;
+}
+.auth-screen-card {
+  width: 100%;
+  max-width: 1120px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.auth-screen-card > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.auth-screen-card form,
+.auth-screen-card input,
+.auth-screen-card button,
+.auth-screen-card .google-signin-button,
+.auth-screen-card .auth-divider {
+  max-width: 100%;
+}
+@media (max-width: 760px) {
+  .auth-screen-backdrop {
+    place-items: start center;
+    padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  }
+  .auth-screen-card {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    max-width: 520px;
+    max-height: none;
+    min-height: 0;
+    padding: 22px 18px;
+    gap: 0;
+    overflow: visible;
+  }
+  .auth-screen-card:before {
+    grid-column: 1;
+    width: 100%;
+    min-width: 0;
+    margin-bottom: 22px;
+    padding: 16px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .auth-screen-card h2,
+  .auth-screen-card > p,
+  .auth-screen-card > form,
+  .auth-screen-card > .google-signin-button,
+  .auth-screen-card > .google-setup-note,
+  .auth-screen-card > .auth-divider,
+  .auth-screen-card > .auth-switch,
+  .auth-screen-card > .entry-error {
+    grid-column: 1;
+    width: 100%;
+  }
+  .auth-screen-card input {
+    width: 100%;
+    min-width: 0;
+  }
+}

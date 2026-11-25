@@ -1,6 +1,9 @@
 name: Build Convoy Android APK
 
 on:
+  push:
+    branches:
+      - feature/add-ordered-ride-stops
   workflow_dispatch:
     inputs:
       api_url:
@@ -40,7 +43,7 @@ jobs:
 
       - name: Build web app
         env:
-          VITE_API_URL: ${{ inputs.api_url }}
+          VITE_API_URL: ${{ inputs.api_url || 'http://192.168.1.42:4000' }}
         run: npm run build
 
       - name: Generate Android project

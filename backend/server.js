@@ -123,6 +123,7 @@ app.put("/api/rides/:code/navigation", (req, res) => {
       destinationName,
       destinationLat,
       destinationLng,
+      stops = [],
       route,
       distance,
       duration,
@@ -160,6 +161,7 @@ app.put("/api/rides/:code/navigation", (req, res) => {
       destinationName: destinationName || destination.trim(),
       destinationLat: Number(destinationLat),
       destinationLng: Number(destinationLng),
+      stops: Array.isArray(stops) ? stops.slice(0, 5).map((stop) => ({ name: String(stop.name || ""), lat: Number(stop.lat), lng: Number(stop.lng) })) : [],
       route: route.map((point) => [
         Number(point[0]),
         Number(point[1]),

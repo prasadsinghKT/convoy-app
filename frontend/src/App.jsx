@@ -5,9 +5,34 @@ import RideDashboard from "./RideDashboard";
 import "./App.css";
 
 const API = "http://localhost:4000";
+const HISTORY_KEY = "convoy.myRides.v1";
+
+function readRideHistory() {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); }
+  catch { return []; }
+}
+
+function rememberRide(ride, riderId, riderName) {
+  const history = readRideHistory();
+  const entry = {
+    rideCode: ride.rideCode,
+    name: ride.name || "Untitled ride",
+    destination: ride.destination || "Destination not set",
+    riderId,
+    riderName,
+    savedAt: new Date().toISOString(),
+    memberCount: (ride.members || []).filter((member) => member.status !== "left").length,
+  };
+  const next = [entry, ...history.filter((item) => item.rideCode !== entry.rideCode)].slice(0, 20);
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+  return next;
+}
 
 export default function App() {
   const [mode, setMode] = useState(null);
+  const [showMyRides, setShowMyRides] = useState(false);
+  const [rideHistory, setRideHistory] = useState(readRideHistory);
+  const [expandedRide, setExpandedRide] = useState(null);
 
   const [riderName, setRiderName] = useState("");
   const [rideName, setRideName] = useState("Weekend Ride");
@@ -107,7 +132,7 @@ export default function App() {
 
       setRide(data.ride);
       setRiderId(data.riderId);
-      setMembers(data.ride.members || []);
+      setMembers(data.ride.members || []);\n      setRideHistory(rememberRide(data.ride, data.riderId, riderName.trim()));
     } catch (err) {
       setError(err.message || "Unable to create ride.");
     } finally {

@@ -834,3 +834,74 @@ footer {
   .features { margin-top: 18px; }
   footer { padding-top: 10px; }
 }
+
+
+/* Create / Join opens as its own full-screen view, not below the home page */
+.app:has(.form-panel) .navbar,
+.app:has(.form-panel) .container > .hero,
+.app:has(.form-panel) .container > .ride-options,
+.app:has(.form-panel) .container > .features,
+.app:has(.form-panel) .container > footer {
+  display: none !important;
+}
+
+.app:has(.form-panel) {
+  height: 100svh;
+  min-height: 100svh;
+  overflow: hidden;
+}
+
+.app:has(.form-panel) .container {
+  display: block;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.form-panel {
+  position: fixed;
+  z-index: 2500;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(560px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100svh - 40px);
+  overflow-y: auto;
+  margin: 0;
+  padding: clamp(26px, 4vw, 44px);
+  border: 1px solid #e1e7de;
+  border-radius: 22px;
+  background: #fffefa;
+  box-shadow: 0 0 0 100vmax #f2f5ef, 0 24px 70px rgba(35, 52, 39, .13);
+}
+
+.form-panel .close-button {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: #edf1e9;
+  color: #435448;
+  font-size: 24px;
+}
+
+.form-panel h2 {
+  padding-right: 36px;
+  font-size: clamp(25px, 3vw, 32px);
+  letter-spacing: -.035em;
+}
+
+@media (max-width: 650px) {
+  .form-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100svh - 24px);
+    padding: 30px 22px;
+    border-radius: 18px;
+  }
+}

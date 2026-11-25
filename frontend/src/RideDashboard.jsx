@@ -12,7 +12,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "./RideDashboard.css";
 
-const API = "http://localhost:4000";
+const API = import.meta.env.VITE_API_URL || "https://convoy-app-lzd3.onrender.com";
 
 // GPS LOCATION
 function useCurrentLocation() {

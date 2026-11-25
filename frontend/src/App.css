@@ -680,12 +680,17 @@ footer {
 .welcome-footnote span{font-size:19px;color:#738872}
 @media(max-width:560px){.welcome-backdrop{padding:14px}.welcome-modal{min-height:540px;padding:48px 25px;border-radius:22px}.welcome-symbol{margin-bottom:24px}.welcome-footnote{margin-top:36px}}
 
-/* Dedicated sign-in / registration screen */
-.auth-screen-backdrop{background:#f5f7f2;backdrop-filter:none;-webkit-backdrop-filter:none;padding:24px}
-.auth-screen-card{width:min(100%,460px);max-height:calc(100vh - 48px);padding:42px 38px;border:1px solid #e3e8df;border-radius:24px;background:#fffefa;box-shadow:0 20px 70px rgba(35,52,39,.10)}
-.auth-screen-card:before{content:"CONVOY";display:block;margin:0 0 34px;color:#526b56;font-size:12px;font-weight:800;letter-spacing:.24em}
-.auth-screen-card .close-button{top:18px;right:20px;width:36px;height:36px;border-radius:50%;background:#f0f3ed;color:#536453;font-size:24px}
-.auth-screen-card h2{font-size:30px;letter-spacing:-.04em}
+/* Dedicated, split-layout sign-in / registration screen */
+.auth-screen-backdrop{position:fixed;inset:0;z-index:3000;display:grid;place-items:center;padding:32px;background:#f2f5ef;backdrop-filter:none;-webkit-backdrop-filter:none}
+.auth-screen-card{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;column-gap:clamp(42px,7vw,100px);width:min(100%,1120px);min-height:min(720px,calc(100vh - 64px));max-height:calc(100vh - 64px);overflow:auto;padding:clamp(42px,6vw,84px);border:1px solid #e2e8df;border-radius:28px;background:#fffefa;box-shadow:0 28px 90px rgba(35,52,39,.12)}
+.auth-screen-card:before{grid-column:1;grid-row:1 / span 12;align-self:stretch;display:flex;flex-direction:column;justify-content:center;white-space:pre-line;content:"CONVOY\A\A GROUP RIDES.\A CONNECTED JOURNEYS.\A\A Ride together.\A Stay together.\A\A Bring your crew along, follow the route, and keep every rider in view.";padding:clamp(28px,4vw,58px);border-radius:22px;background:radial-gradient(ellipse at 85% 15%,#dce7d7 0,transparent 48%),linear-gradient(145deg,#edf2e9,#e2e9df);color:#526b56;font-size:clamp(16px,1.5vw,22px);font-weight:500;line-height:1.8;letter-spacing:.01em}
+.auth-screen-card .close-button{top:20px;right:20px;z-index:2;width:36px;height:36px;border-radius:50%;background:#f0f3ed;color:#536453;font-size:24px}
+.auth-screen-card h2,.auth-screen-card > p,.auth-screen-card > form,.auth-screen-card > .google-signin-button,.auth-screen-card > .google-setup-note,.auth-screen-card > .auth-divider,.auth-screen-card > .auth-switch,.auth-screen-card > .entry-error{grid-column:2;min-width:0}
+.auth-screen-card h2{font-size:clamp(28px,3vw,36px);letter-spacing:-.04em}
 .auth-screen-card > p{font-size:14px;line-height:1.65}
-.auth-screen-card .submit-button{min-height:48px;border-radius:11px}
-@media(max-width:560px){.auth-screen-backdrop{padding:16px}.auth-screen-card{max-height:calc(100vh - 32px);padding:36px 24px;border-radius:20px}.auth-screen-card:before{margin-bottom:28px}}
+.auth-screen-card .google-signin-button{margin-top:18px}
+.auth-screen-card .submit-button{min-height:50px;border-radius:11px}
+.auth-screen-card .auth-divider{margin:20px 0}
+.auth-screen-card .auth-switch{margin-top:18px}
+@media(max-width:760px){.auth-screen-backdrop{padding:16px}.auth-screen-card{grid-template-columns:minmax(0,1fr);column-gap:0;min-height:0;max-height:calc(100vh - 32px);padding:34px 26px;border-radius:22px}.auth-screen-card:before{grid-column:1;grid-row:auto;min-height:125px;margin:0 0 28px;padding:20px 24px;border-radius:14px;font-size:14px;line-height:1.5;content:"CONVOY  ·  GROUP RIDES\A\A Ride together. Stay together."}.auth-screen-card h2,.auth-screen-card > p,.auth-screen-card > form,.auth-screen-card > .google-signin-button,.auth-screen-card > .google-setup-note,.auth-screen-card > .auth-divider,.auth-screen-card > .auth-switch,.auth-screen-card > .entry-error{grid-column:1}}
+@media(max-width:420px){.auth-screen-backdrop{padding:10px}.auth-screen-card{max-height:calc(100vh - 20px);padding:28px 20px}.auth-screen-card:before{min-height:105px;margin-bottom:22px}}

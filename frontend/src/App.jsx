@@ -351,6 +351,9 @@ export default function App() {
       if (!data.ride || !data.riderId) {
         throw new Error("The server did not return the ride details.");
       }
+      if (!data.ride.navigation?.route?.length) {
+        throw new Error("Ride created without navigation. Please enable location and create the ride again after the route is calculated.");
+      }
 
       sessionStorage.setItem(
         RIDE_SESSION_KEY,

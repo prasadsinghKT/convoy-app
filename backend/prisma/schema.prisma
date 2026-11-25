@@ -72,6 +72,7 @@ model User {
   bikeBrand    String?
   bikeModel    String?
   bikeType     String?
+  ridingExperience String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   members      RideMember[]

@@ -1142,3 +1142,153 @@ footer { color: #7d877d; }
     opacity: .2;
   }
 }
+
+
+/* Premium editorial palette: graphite, limestone, and restrained brass */
+:root {
+  --convoy-ink: #202522;
+  --convoy-pine: #27332d;
+  --convoy-green: #53675b;
+  --convoy-orange: #b18a59;
+  --convoy-cream: #f1eee7;
+}
+
+body,
+.app {
+  color: #202522;
+  background: #f1eee7;
+}
+
+.app {
+  background:
+    radial-gradient(ellipse at 82% 16%, rgba(177,138,89,.09), transparent 30%),
+    linear-gradient(145deg, #f5f2eb 0%, #eeece5 58%, #e9e7df 100%);
+}
+
+.navbar {
+  background: rgba(245,242,235,.9);
+  border-bottom-color: rgba(32,37,34,.1);
+}
+.brand { color: #202522; }
+.brand-mark { color: #a78253; }
+.nav-button,
+.submit-button {
+  background: #27332d;
+  box-shadow: 0 5px 14px rgba(32,37,34,.12);
+}
+.nav-button:hover,
+.submit-button:hover { background: #35453b; }
+
+.eyebrow { color: #8b704b; }
+.eyebrow:before { background: #b18a59; }
+h1 { color: #202522; }
+h1 span { color: #69776d; }
+
+.ride-card {
+  border-color: rgba(32,37,34,.12);
+  box-shadow: 0 8px 24px rgba(32,37,34,.055);
+}
+.ride-card:hover {
+  border-color: rgba(177,138,89,.55);
+  box-shadow: 0 16px 32px rgba(32,37,34,.11);
+}
+.create-card {
+  background: linear-gradient(140deg, #242c27, #35433a);
+  border-color: #27332d;
+}
+.create-card:after {
+  border-color: rgba(220,198,162,.14);
+  box-shadow: 0 0 0 22px rgba(220,198,162,.025), 0 0 0 46px rgba(220,198,162,.018);
+}
+.create-card .card-icon {
+  background: #b18a59;
+  color: #202522;
+}
+.create-card .arrow {
+  background: #e8dfcf;
+  color: #27332d;
+}
+.join-card {
+  background: rgba(250,248,242,.92);
+  border-color: rgba(32,37,34,.13);
+}
+.join-card .card-icon {
+  background: #e8e2d6;
+  color: #78603f;
+}
+.join-card .arrow {
+  background: #d7c6aa;
+  color: #202522;
+}
+
+.feature-icon {
+  background: #e2e2d9;
+  color: #46564b;
+  border-color: rgba(32,37,34,.07);
+}
+.feature h3 { color: #303a33; }
+.feature p { color: #72766f; }
+footer { color: #8a8b82; }
+
+.form-panel {
+  background: #faf8f2;
+  border-color: rgba(32,37,34,.13);
+}
+.form-panel h2 { color: #27332d; }
+.form-panel input:focus {
+  border-color: #b18a59;
+  box-shadow: 0 0 0 3px rgba(177,138,89,.14);
+}
+.form-panel .close-button {
+  background: #e8e2d6;
+  color: #665338;
+}
+
+.auth-screen-backdrop {
+  background:
+    radial-gradient(ellipse at 15% 18%, rgba(177,138,89,.12), transparent 32%),
+    #e9e6de;
+}
+.auth-screen-card {
+  background: #faf8f2;
+  border-color: rgba(32,37,34,.12);
+  box-shadow: 0 28px 90px rgba(32,37,34,.13);
+}
+.auth-screen-card:before {
+  background:
+    radial-gradient(ellipse at 85% 15%, rgba(177,138,89,.25), transparent 30%),
+    linear-gradient(150deg, #202722 0%, #35433a 65%, #49574b 100%);
+  color: #f1eee7;
+}
+.auth-screen-card h2 { color: #27332d; }
+.auth-screen-card .submit-button {
+  background: #27332d;
+  color: #f7f3ea;
+  box-shadow: 0 6px 16px rgba(32,37,34,.14);
+}
+.auth-screen-card .submit-button:hover { background: #3a493f; }
+.auth-screen-card .auth-switch { color: #79613f; }
+.auth-screen-card .close-button {
+  background: #e8e2d6;
+  color: #665338;
+}
+
+.welcome-modal {
+  background: linear-gradient(145deg, #faf8f2, #eeece5);
+  border-color: rgba(32,37,34,.13);
+}
+.welcome-modal:before { background: linear-gradient(90deg, #b18a59, #d3bc96, #53675b); }
+.welcome-symbol { background: #27332d; color: #d3bc96; border-color: #27332d; }
+.welcome-content h1 span { color: #69776d; }
+.welcome-primary { background: #27332d; }
+.welcome-primary:hover { background: #35453b; }
+.welcome-secondary strong { color: #8b704b; }
+
+/* Keep the scenic artwork tonal and understated */
+.road-scene { opacity: .64; }
+.scene-mountain-back { fill: #d8d8ce; }
+.scene-mountain-front { fill: #b9c0b5; }
+.scene-road-edge { fill: #a5a69e; }
+.scene-road { fill: #39413b; }
+.scene-road-line { stroke: #c7ad80; }
+.scene-bike { stroke: #b18a59; }

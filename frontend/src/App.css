@@ -1488,3 +1488,52 @@ h1 span { color:#d4b56e; }
   .profile-select-trigger, .profile-select-chevron, .profile-select-option { transition: none; }
   .profile-select-menu { animation: none; }
 }
+
+
+/* Saved rider profile summary */
+.rider-profile-summary {
+  margin: 22px 0 18px;
+  padding: 18px;
+  border: 1px solid rgba(212,181,110,.2);
+  border-radius: 14px;
+  background: linear-gradient(145deg, #1b1c18, #11120f);
+}
+.rider-profile-summary-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding-bottom: 17px;
+  border-bottom: 1px solid #39362c;
+}
+.rider-profile-avatar {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  border: 1px solid rgba(212,181,110,.35);
+  border-radius: 50%;
+  background: #29261e;
+  color: #d4b56e;
+  font-size: 20px;
+  font-weight: 700;
+}
+.rider-profile-summary-heading strong,
+.rider-profile-summary-heading small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.rider-profile-summary-heading strong { color: #f2eee5; font-size: 16px; }
+.rider-profile-summary-heading small { margin-top: 4px; color: #aaa596; font-size: 12px; }
+.rider-profile-details { display: grid; gap: 0; }
+.rider-profile-details > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 0;
+  border-bottom: 1px solid rgba(57,54,44,.72);
+}
+.rider-profile-details > div:last-child { border-bottom: 0; padding-bottom: 0; }
+.rider-profile-details span { color: #aaa596; font-size: 13px; }
+.rider-profile-details strong { color: #e8e1d3; font-size: 13px; text-align: right; overflow-wrap: anywhere; }

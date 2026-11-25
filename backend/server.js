@@ -72,6 +72,7 @@ app.get("/api/health", async (_req, res) => {
 });
 
 app.post("/api/rides", async (req, res) => {
+  if (!req.auth?.sub) return res.status(401).json({ error: "Please sign in to create a ride." });
   try {
     const { name, destination, creatorName, navigation } = req.body || {};
     if (name != null && typeof name !== "string") return res.status(400).json({ error: "Ride name must be text." });

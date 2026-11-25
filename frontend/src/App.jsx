@@ -139,7 +139,7 @@ export default function App() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not save contact.");
-      setAccount(data.user); setAuthMode(null); setError("Emergency contact saved.");
+      setAccount(data.user); setAuthMode("profile"); setError("Emergency contact saved.");
     } catch (error) { setError(error.message); }
     finally { setAuthBusy(false); }
   }
@@ -483,21 +483,28 @@ export default function App() {
               <button className="welcome-secondary" onClick={() => { setAuthMode("login"); setError(""); }}>Already have an account? <strong>Sign in</strong></button>
               <div className="welcome-footnote"><span>⌁</span> Made for the journey</div>
             </div> : authMode === "profile" ? <>
-              <h2>Your CONVOY account</h2><p>{account?.email}</p>
-              <div className="account-history">
-                <h3>Recent rides</h3>
-                {accountRides.length ? accountRides.map((ride) => <div className="account-history-row" key={ride.rideCode}>
-                  <div><strong>{ride.name}</strong><small>{ride.destination || "Destination not set"} · {ride.role}</small></div>
-                  <span>{ride.status}</span>
-                </div>) : <p>Your account-linked rides will appear here.</p>}
-              </div>
-              <form onSubmit={saveEmergencyContact}>
-                <label>Emergency contact name</label>
-                <input value={emergencyContactName} onChange={(event) => setEmergencyContactName(event.target.value)} placeholder="Contact person" />
-                <label>Emergency contact phone</label>
-                <input value={emergencyContactPhone} onChange={(event) => setEmergencyContactPhone(event.target.value)} placeholder="+91..." />
-                <button className="submit-button" disabled={authBusy}>{authBusy ? "Saving..." : "Save contact"}</button>
-              </form>
+              {authMode === "profile" ? <>
+                <h2>My Rides</h2><p>{account?.email}</p>
+                <div className="account-history">
+                  <h3>Recent rides</h3>
+                  {accountRides.length ? accountRides.map((ride) => <div className="account-history-row" key={ride.rideCode}>
+                    <div><strong>{ride.name}</strong><small>{ride.destination || "Destination not set"} · {ride.role}</small></div>
+                    <span>{ride.status}</span>
+                  </div>) : <p>Your account-linked rides will appear here.</p>}
+                </div>
+                <button type="button" className="submit-button" onClick={() => { setAuthMode("emergency-contact"); setError(""); }}>Emergency Contact</button>
+              </> : <>
+                <h2>Emergency Contact</h2>
+                <p>Keep someone you trust listed for your rides.</p>
+                <form onSubmit={saveEmergencyContact}>
+                  <label>Emergency contact name</label>
+                  <input value={emergencyContactName} onChange={(event) => setEmergencyContactName(event.target.value)} placeholder="Contact person" />
+                  <label>Emergency contact phone</label>
+                  <input value={emergencyContactPhone} onChange={(event) => setEmergencyContactPhone(event.target.value)} placeholder="+91..." />
+                  <button className="submit-button" disabled={authBusy}>{authBusy ? "Saving..." : "Save contact"}</button>
+                </form>
+                <button type="button" className="auth-switch" onClick={() => { setAuthMode("profile"); setError(""); }}>Back to My Rides</button>
+              </>}
             </> : <>
               <h2>{authMode === "register" ? "Create your account" : "Welcome back"}</h2>
               <p>{authMode === "register" ? "Set up your account and bring your crew along." : "Sign in to pick up where your crew left off."}</p>

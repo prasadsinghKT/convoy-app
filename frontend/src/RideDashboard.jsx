@@ -1246,7 +1246,7 @@ export default function RideDashboard({
 
       {/* CREW */}
       {showCrew && (
-        <section className="crew-panel">
+        <section className="crew-panel crew-drawer" role="dialog" aria-label="Ride crew">
           <div className="section-heading">
             <div>
               <h2>Your crew ({activeMembers.length})</h2>

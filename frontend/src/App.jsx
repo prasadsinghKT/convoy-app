@@ -23,6 +23,7 @@ export default function App() {
   const [riderName, setRiderName] = useState("");
   const [rideName, setRideName] = useState("Weekend Ride");
   const [destination, setDestination] = useState("");
+  const [stopInputs, setStopInputs] = useState([]);
   const [createDestinationSuggestions, setCreateDestinationSuggestions] = useState([]);
   const [selectedCreateDestination, setSelectedCreateDestination] = useState(null);
   const [rideCodeInput, setRideCodeInput] = useState("");
@@ -282,13 +283,32 @@ export default function App() {
         if (!feature) throw new Error("Destination not found. Choose a result from the suggestions.");
         place = { name: feature.properties?.name || destination.trim(), address: [feature.properties?.city,feature.properties?.state,feature.properties?.country].filter(Boolean).join(", "), lat: Number(feature.geometry.coordinates[1]), lng: Number(feature.geometry.coordinates[0]) };
       }
-      const routeResponse = await fetch("https://router.project-osrm.org/route/v1/driving/" + start.lng + "," + start.lat + ";" + place.lng + "," + place.lat + "?overview=full&geometries=geojson");
+      const resolvedStops = [];
+      for (const stopText of stopInputs.map((value) => value.trim()).filter(Boolean)) {
+        const stopResponse = await fetch("https://photon.komoot.io/api/?q=" + encodeURIComponent(stopText) + "&limit=1&lang=en");
+        if (!stopResponse.ok) throw new Error("Could not search for stop: " + stopText);
+        const stopData = await stopResponse.json();
+        const stopFeature = stopData.features?.[0];
+        if (!stopFeature) throw new Error("Stop not found: " + stopText);
+        const properties = stopFeature.properties || {};
+        const coordinates = stopFeature.geometry?.coordinates || [];
+        resolvedStops.push({
+          name: properties.name || stopText,
+          address: [properties.city, properties.state, properties.country].filter(Boolean).join(", "),
+          lat: Number(coordinates[1]),
+          lng: Number(coordinates[0]),
+        });
+      }
+
+      const routePoints = [start, ...resolvedStops, place];
+      const routeCoordinates = routePoints.map((point) => point.lng + "," + point.lat).join(";");
+      const routeResponse = await fetch("https://router.project-osrm.org/route/v1/driving/" + routeCoordinates + "?overview=full&geometries=geojson");
       const routeData = await routeResponse.json();
-      if (!routeResponse.ok || routeData.code !== "Ok" || !routeData.routes?.length) throw new Error("Could not calculate a driving route to that destination.");
+      if (!routeResponse.ok || routeData.code !== "Ok" || !routeData.routes?.length) throw new Error("Could not calculate a driving route through the selected stops.");
       const bestRoute = routeData.routes[0];
       const route = bestRoute.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
       const destinationLabel = [place.name, place.address].filter(Boolean).join(", ");
-      const navigation = { destination: place.name, destinationName: destinationLabel, destinationLat: place.lat, destinationLng: place.lng, route, stops: [], distance: Number((bestRoute.distance / 1000).toFixed(1)), duration: Math.ceil(bestRoute.duration / 60) };
+      const navigation = { destination: place.name, destinationName: destinationLabel, destinationLat: place.lat, destinationLng: place.lng, route, stops: resolvedStops, distance: Number((bestRoute.distance / 1000).toFixed(1)), duration: Math.ceil(bestRoute.duration / 60) };
       const response = await fetch(`${API}/api/rides`, {
         method: "POST",
         headers: {
@@ -625,7 +645,23 @@ export default function App() {
                       </div>
                     )}
                   </div>
-                  <p className="create-route-hint">Your current GPS location and this destination prepare the shared route before the ride is created.</p>
+                  <div className="create-stops">
+                    <div className="create-stops-heading">
+                      <div>
+                        <strong>Stops along the way</strong>
+                        <small>Optional · add up to 5 stops in route order</small>
+                      </div>
+                      <button type="button" className="add-stop-button" disabled={stopInputs.length >= 5} onClick={() => setStopInputs((current) => [...current, ""])}>+ Add stop</button>
+                    </div>
+                    {stopInputs.map((stop, index) => (
+                      <div className="create-stop-row" key={index}>
+                        <label htmlFor={"ride-stop-" + index}>Stop {index + 1}</label>
+                        <input id={"ride-stop-" + index} value={stop} onChange={(event) => setStopInputs((current) => current.map((value, stopIndex) => stopIndex === index ? event.target.value : value))} placeholder="Search a stop or town" />
+                        <button type="button" className="remove-stop-button" aria-label={"Remove stop " + (index + 1)} onClick={() => setStopInputs((current) => current.filter((_, stopIndex) => stopIndex !== index))}>Remove</button>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="create-route-hint">Your current GPS location, stops in the order shown, and final destination prepare the shared route before the ride is created.</p>
 
                   <button
                     type="submit"

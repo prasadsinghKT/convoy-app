@@ -345,6 +345,132 @@ export default function RideDashboard({
   const [duration, setDuration] = useState(null);
   const [routeLoading, setRouteLoading] = useState(false);
 
+  // AUTOMATIC OFF-ROUTE REROUTING
+  const rerouteInFlight = useRef(false);
+  const lastRerouteAt = useRef(0);
+
+  // Approximate distance from the GPS fix to the nearest point on the
+  // displayed route. Local projection is sufficient for this short distance.
+  function distanceFromRouteMeters(point, routePoints) {
+    if (!point || !routePoints || routePoints.length < 2) return Infinity;
+    const latScale = 111320;
+    const lngScale = Math.cos((point.lat * Math.PI) / 180) * 111320;
+    let nearest = Infinity;
+
+    for (let i = 0; i < routePoints.length - 1; i += 1) {
+      const a = routePoints[i];
+      const b = routePoints[i + 1];
+      const ax = (a[1] - point.lng) * lngScale;
+      const ay = (a[0] - point.lat) * latScale;
+      const bx = (b[1] - point.lng) * lngScale;
+      const by = (b[0] - point.lat) * latScale;
+      const dx = bx - ax;
+      const dy = by - ay;
+      const lengthSquared = dx * dx + dy * dy;
+      const t = lengthSquared
+        ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / lengthSquared))
+        : 0;
+      nearest = Math.min(nearest, Math.hypot(ax + t * dx, ay + t * dy));
+    }
+    return nearest;
+  }
+
+  useEffect(() => {
+    const targetLat = Number(
+      selectedDestination?.lat ?? ride.navigation?.destinationLat
+    );
+    const targetLng = Number(
+      selectedDestination?.lng ?? ride.navigation?.destinationLng
+    );
+
+    if (
+      !location ||
+      !route ||
+      route.length < 2 ||
+      !Number.isFinite(targetLat) ||
+      !Number.isFinite(targetLng) ||
+      location.accuracy > 50 ||
+      rerouteInFlight.current
+    ) return;
+
+    const offRouteMeters = distanceFromRouteMeters(location, route);
+    // Ignore small GPS drift; require a cooldown to avoid repeated requests.
+    if (offRouteMeters < 80 || Date.now() - lastRerouteAt.current < 30000) return;
+
+    rerouteInFlight.current = true;
+    lastRerouteAt.current = Date.now();
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const url =
+          `https://router.project-osrm.org/route/v1/driving/` +
+          `${location.lng},${location.lat};${targetLng},${targetLat}` +
+          `?overview=full&geometries=geojson`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error("Route request failed");
+        const data = await response.json();
+        if (data.code !== "Ok" || !data.routes?.length) {
+          throw new Error("No alternate route found");
+        }
+
+        const next = data.routes[0];
+        const nextRoute = next.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+        if (cancelled) return;
+
+        setRoute(nextRoute);
+        setDistance((next.distance / 1000).toFixed(1));
+        setDuration(Math.ceil(next.duration / 60));
+        setNotice("You left the planned route. Navigation has been recalculated.");
+
+        // Only the ride admin publishes the replacement shared route.
+        if (isRideAdmin) {
+          const navigationResponse = await fetch(
+            `${API}/api/rides/${encodeURIComponent(ride.rideCode)}/navigation`,
+            {
+              method: "PUT",
+              headers: {
+                "Content-Type": "application/json",
+                ...(sessionStorage.getItem("convoy.authToken")
+                  ? { Authorization: `Bearer ${sessionStorage.getItem("convoy.authToken")}` }
+                  : {}),
+              },
+              body: JSON.stringify({
+                adminId: currentRiderId,
+                destination: ride.navigation?.destination || destination,
+                destinationName: ride.navigation?.destinationName || destinationName,
+                destinationLat: targetLat,
+                destinationLng: targetLng,
+                route: nextRoute,
+                distance: (next.distance / 1000).toFixed(1),
+                duration: Math.ceil(next.duration / 60),
+              }),
+            }
+          );
+          if (!navigationResponse.ok) {
+            throw new Error("Rerouted locally, but could not sync the shared route.");
+          }
+        }
+      } catch (error) {
+        if (!cancelled) setNotice(error.message || "Automatic rerouting failed.");
+      } finally {
+        rerouteInFlight.current = false;
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [
+    location,
+    route,
+    selectedDestination,
+    ride.navigation,
+    ride.rideCode,
+    isRideAdmin,
+    currentRiderId,
+    destination,
+    destinationName,
+  ]);
+
   // RECEIVE SHARED NAVIGATION FROM THE BACKEND
   useEffect(() => {
     const navigation = ride.navigation;

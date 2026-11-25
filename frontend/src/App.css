@@ -1292,3 +1292,91 @@ footer { color: #8a8b82; }
 .scene-road { fill: #39413b; }
 .scene-road-line { stroke: #c7ad80; }
 .scene-bike { stroke: #b18a59; }
+
+
+/* Black & gold premium palette */
+:root {
+  --convoy-ink: #f2eee5;
+  --convoy-pine: #c6a15b;
+  --convoy-green: #d4b56e;
+  --convoy-orange: #d4b56e;
+  --convoy-cream: #0b0c0b;
+}
+body, .app { color:#f2eee5; background:#0b0c0b; }
+.app { background:radial-gradient(ellipse at 78% 12%,rgba(198,161,91,.09),transparent 32%),linear-gradient(145deg,#0b0c0b,#141512 58%,#090a09); }
+.navbar { background:rgba(11,12,11,.88); border-bottom-color:rgba(212,181,110,.18); }
+.brand,h1 { color:#f2eee5; }
+.brand-mark,.eyebrow { color:#d4b56e; }
+.eyebrow:before { background:#d4b56e; }
+h1 span { color:#d4b56e; }
+.nav-button,.submit-button { background:#c6a15b; color:#11120f; box-shadow:0 5px 16px rgba(198,161,91,.14); }
+.nav-button:hover,.submit-button:hover { background:#dfc17b; }
+.ride-card { border-color:rgba(212,181,110,.2); background:#171815; color:#f2eee5; box-shadow:0 8px 26px rgba(0,0,0,.22); }
+.ride-card:hover { border-color:rgba(212,181,110,.58); box-shadow:0 16px 34px rgba(0,0,0,.34); }
+.create-card { background:linear-gradient(140deg,#1b1c18,#28251c); border-color:rgba(212,181,110,.36); }
+.create-card:after { border-color:rgba(212,181,110,.18); box-shadow:0 0 0 22px rgba(212,181,110,.035),0 0 0 46px rgba(212,181,110,.02); }
+.create-card h2,.create-card p { color:#f2eee5; }
+.create-card p { color:#c1b9a7; }
+.create-card .card-icon,.join-card .arrow { background:#c6a15b; color:#11120f; }
+.create-card .arrow { background:#f2e6c9; color:#171815; }
+.join-card { background:#171815; }
+.join-card h2 { color:#f2eee5; }
+.join-card p { color:#b9b4a9; }
+.join-card .card-icon { background:#2a281f; color:#d4b56e; }
+.feature-icon { background:#24231d; color:#d4b56e; border-color:rgba(212,181,110,.14); }
+.feature h3 { color:#e8dfcc; }
+.feature p,footer { color:#a5a195; }
+.form-panel,.account-modal { background:#171815; border-color:rgba(212,181,110,.2); color:#f2eee5; }
+.form-panel h2,.account-modal h2 { color:#f2eee5; }
+.form-panel label,.account-modal label { color:#d0c5ad; }
+.form-panel input,.account-modal input { background:#0f100e; color:#f2eee5; border-color:#39362c; }
+.form-panel input::placeholder,.account-modal input::placeholder { color:#777366; }
+.form-panel input:focus,.account-modal input:focus { border-color:#c6a15b; box-shadow:0 0 0 3px rgba(198,161,91,.14); }
+.form-panel .close-button,.account-modal .close-button { background:#29261e; color:#d4b56e; }
+.auth-screen-backdrop,.convoy-entry { background:radial-gradient(ellipse at 14% 16%,rgba(198,161,91,.08),transparent 32%),#090a09; }
+.auth-screen-card { background:#141512; border-color:rgba(212,181,110,.2); box-shadow:0 28px 90px rgba(0,0,0,.5); }
+.auth-screen-card:before { background:radial-gradient(ellipse at 85% 15%,rgba(198,161,91,.2),transparent 30%),linear-gradient(150deg,#1a1b17,#28251c 68%,#343024); color:#f2eee5; }
+.auth-screen-card h2 { color:#f2eee5; }
+.auth-screen-card > p { color:#aaa596; }
+.auth-screen-card .submit-button { background:#c6a15b; color:#11120f; }
+.auth-screen-card .submit-button:hover { background:#dfc17b; }
+.auth-screen-card .auth-switch,.welcome-secondary strong { color:#d4b56e; }
+.auth-screen-card .close-button { background:#29261e; color:#d4b56e; }
+.entry-card { background:#171815; border-color:rgba(212,181,110,.2); }
+.entry-card h1,.entry-card label { color:#f2eee5; }
+.entry-card p { color:#aaa596; }
+.entry-card input { background:#0f100e; color:#f2eee5; border-color:#39362c; }
+.entry-tabs button { background:#29261e; color:#d4b56e; }
+.entry-tabs button.selected,.entry-card form > button { background:#c6a15b; color:#11120f; }
+.welcome-modal { background:linear-gradient(145deg,#171815,#0f100e); border-color:rgba(212,181,110,.22); }
+.welcome-modal:before { background:linear-gradient(90deg,#8c6d32,#d4b56e,#f0dca8); }
+.welcome-symbol { background:#29261e; color:#d4b56e; border-color:#51452c; }
+.welcome-content h1 { color:#f2eee5; }
+.welcome-content h1 span { color:#d4b56e; }
+.welcome-copy { color:#b9b4a9; }
+.welcome-primary { background:#c6a15b; color:#11120f; }
+.welcome-primary:hover { background:#dfc17b; }
+.welcome-footnote { color:#aaa596; }
+.welcome-footnote span { color:#d4b56e; }
+.road-scene { opacity:.48; }
+.scene-mountain-back { fill:#292a24; }
+.scene-mountain-front { fill:#20231e; }
+.scene-road-edge { fill:#5a5547; }
+.scene-road { fill:#171815; }
+.scene-road-line { stroke:#c6a15b; }
+.scene-bike { stroke:#d4b56e; }
+.destination-suggestions,.destination-suggestions button,.create-destination-results,.create-destination-results button { background:#171815!important; color:#f2eee5!important; border-color:#39362c!important; }
+.destination-suggestions button:hover,.create-destination-results button:hover { background:#29261e!important; }
+.create-destination-results small,.create-route-hint { color:#aaa596; }
+.create-stops { background:#11120f; border-color:#39362c; }
+.create-stops-heading strong { color:#e8dfcc; }
+.create-stops-heading small { color:#aaa596; }
+.add-stop-button { background:#29261e; border-color:#51452c; color:#d4b56e; }
+.create-stop-row label { color:#d0c5ad; }
+.remove-stop-button { color:#d99a86; }
+.account-history { background:#11120f; border-color:#39362c; }
+.account-history h3,.account-history-row strong { color:#e8dfcc; }
+.account-history > p,.account-history-row small,.account-history-row span { color:#aaa596; }
+.account-history-row { border-top-color:#39362c; }
+.account-chip { background:#171815; border-color:#51452c; color:#d4b56e; }
+.account-link { color:#d4b56e; }

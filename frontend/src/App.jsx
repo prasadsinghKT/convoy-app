@@ -186,6 +186,7 @@ export default function App() {
       setRide(data.ride);
       setRiderId(data.riderId);
       setMembers(data.ride.members || []);
+      setRideHistory(rememberRide(data.ride, data.riderId, riderName.trim()));
     } catch (err) {
       setError(err.message || "Unable to join ride.");
     } finally {

@@ -545,6 +545,22 @@ export default function App() {
           </p>
         </section>
 
+        <div className="road-scene" aria-hidden="true">
+          <svg viewBox="0 0 620 300" role="presentation">
+            <path className="scene-mountain scene-mountain-back" d="M0 190 95 72 157 142 250 28 365 170 445 92 620 210V300H0Z" />
+            <path className="scene-mountain scene-mountain-front" d="M0 230 125 125 220 205 355 90 490 218 560 158 620 205V300H0Z" />
+            <path className="scene-road-edge" d="M245 300C275 245 205 214 278 175S402 116 350 0H485C530 118 418 165 348 206S410 252 390 300Z" />
+            <path className="scene-road" d="M285 300C315 245 245 214 318 175S442 116 390 0H445C497 118 467 155 373 206S450 252 430 300Z" />
+            <path className="scene-road-line" d="M357 300C387 245 317 214 390 175S514 116 462 0" />
+            <g className="scene-bike" transform="translate(92 196)">
+              <circle cx="22" cy="42" r="17" />
+              <circle cx="94" cy="42" r="17" />
+              <path d="M22 42 43 12 66 42 22 42 51 42 72 13 94 42 66 42 58 19 43 12 36 0 56 0" />
+              <path d="M68 13h20l8 8M39 12h-12M51 42l9-28" />
+            </g>
+          </svg>
+        </div>
+
         <section className="ride-options">
           <button
             type="button"

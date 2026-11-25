@@ -1,0 +1,8 @@
+{
+  "appId": "com.convoy.rides",
+  "appName": "Convoy",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

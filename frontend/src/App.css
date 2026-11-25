@@ -905,3 +905,186 @@ footer {
     border-radius: 18px;
   }
 }
+
+
+/* Stronger CONVOY visual identity: deep pine, warm ivory, vivid road-orange */
+:root {
+  --convoy-ink: #14251d;
+  --convoy-pine: #173f2d;
+  --convoy-green: #286344;
+  --convoy-orange: #f28a3a;
+  --convoy-cream: #f7f4ec;
+}
+
+body,
+.app {
+  color: var(--convoy-ink);
+  background: var(--convoy-cream);
+}
+
+.app {
+  background:
+    radial-gradient(ellipse at 8% 12%, rgba(242,138,58,.13), transparent 28%),
+    radial-gradient(ellipse at 92% 18%, rgba(40,99,68,.18), transparent 34%),
+    linear-gradient(135deg, #f7f4ec 0%, #eef2e8 54%, #f7f2e8 100%);
+}
+
+.navbar {
+  border-bottom-color: rgba(23,63,45,.14);
+  background: rgba(247,244,236,.82);
+  backdrop-filter: blur(14px);
+}
+
+.brand { color: #14251d; }
+.brand-mark { color: var(--convoy-orange); }
+.nav-button,
+.submit-button {
+  background: var(--convoy-pine);
+  box-shadow: 0 7px 18px rgba(23,63,45,.18);
+}
+.nav-button:hover,
+.submit-button:hover { background: #0e2e20; }
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #a45a22;
+  font-weight: 700;
+}
+.eyebrow:before {
+  content: "";
+  display: inline-block;
+  width: 24px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--convoy-orange);
+}
+
+h1 { color: #14251d; }
+h1 span { color: #286344; }
+
+.ride-card {
+  border: 1px solid rgba(23,63,45,.14);
+  border-radius: 22px;
+  box-shadow: 0 10px 28px rgba(27,48,35,.07);
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+}
+.ride-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(242,138,58,.58);
+  box-shadow: 0 18px 36px rgba(27,48,35,.13);
+}
+.create-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #17432f 0%, #286344 100%);
+  border-color: #17432f;
+  color: white;
+}
+.create-card:after {
+  content: "";
+  position: absolute;
+  right: -40px;
+  top: -58px;
+  width: 170px;
+  height: 170px;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 50%;
+  box-shadow: 0 0 0 22px rgba(255,255,255,.035), 0 0 0 46px rgba(255,255,255,.025);
+  pointer-events: none;
+}
+.create-card h2,
+.create-card p { color: #fff; }
+.create-card p { color: rgba(255,255,255,.76); }
+.create-card .card-icon {
+  background: var(--convoy-orange);
+  color: #17271d;
+}
+.create-card .arrow {
+  background: #fff;
+  color: #17432f;
+}
+.join-card {
+  background: rgba(255,255,255,.86);
+  border-color: rgba(23,63,45,.15);
+}
+.join-card .card-icon {
+  background: #fce4cf;
+  color: #a6531c;
+}
+.join-card .arrow {
+  background: #f28a3a;
+  color: #14251d;
+}
+.feature-icon {
+  background: #dce8d9;
+  color: #17432f;
+  border: 1px solid rgba(23,63,45,.08);
+}
+.feature h3 { color: #173f2d; }
+.feature p { color: #59675d; }
+footer { color: #7d877d; }
+
+.form-panel {
+  border-color: rgba(23,63,45,.15);
+  box-shadow: 0 28px 90px rgba(15,35,23,.18);
+}
+.form-panel h2 { color: #173f2d; }
+.form-panel input:focus {
+  border-color: #f28a3a;
+  box-shadow: 0 0 0 3px rgba(242,138,58,.16);
+}
+.form-panel .close-button {
+  display: grid;
+  place-items: center;
+  background: #fce4cf;
+  color: #8b4718;
+}
+
+.auth-screen-backdrop {
+  background:
+    radial-gradient(ellipse at 12% 12%, rgba(242,138,58,.22), transparent 32%),
+    radial-gradient(ellipse at 88% 85%, rgba(40,99,68,.22), transparent 36%),
+    #e9eee6;
+}
+.auth-screen-card:before {
+  background:
+    radial-gradient(circle at 80% 20%, rgba(242,138,58,.72), transparent 22%),
+    radial-gradient(ellipse at 10% 90%, rgba(102,153,113,.72), transparent 42%),
+    linear-gradient(145deg, #123c2a 0%, #286344 68%, #3b7450 100%);
+  color: #fff9ef;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.12);
+}
+.auth-screen-card h2 { color: #173f2d; }
+.auth-screen-card .submit-button {
+  background: #f28a3a;
+  color: #1b2b20;
+  box-shadow: 0 8px 18px rgba(242,138,58,.22);
+}
+.auth-screen-card .submit-button:hover { background: #ff9b4f; }
+.auth-screen-card .auth-switch { color: #286344; }
+.auth-screen-card .close-button {
+  background: #fce4cf;
+  color: #8b4718;
+}
+
+.welcome-modal {
+  background:
+    radial-gradient(circle at 88% 10%, rgba(242,138,58,.2), transparent 24%),
+    linear-gradient(145deg, #fffaf1 0%, #edf3e9 100%);
+  border-color: rgba(23,63,45,.16);
+}
+.welcome-modal:before { background: linear-gradient(90deg, #f28a3a, #f5b36d, #286344); }
+.welcome-symbol { background: #17432f; color: #f28a3a; border-color: #17432f; }
+.welcome-content h1 span { color: #286344; }
+.welcome-primary { background: #17432f; }
+.welcome-primary:hover { background: #0e2e20; }
+.welcome-secondary strong { color: #b45c21; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ride-card,
+  .nav-button,
+  .submit-button,
+  .welcome-primary { transition: none; }
+}

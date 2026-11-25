@@ -3,7 +3,7 @@ import { io } from "socket.io-client";
 import RideDashboard from "./RideDashboard";
 import "./App.css";
 
-const API = "http://localhost:4000";
+const API = import.meta.env.VITE_API_URL || "http://localhost:4000";
 const RIDE_SESSION_KEY = "convoy.activeRide";
 const AUTH_TOKEN_KEY = "convoy.authToken";
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";

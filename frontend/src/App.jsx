@@ -18,6 +18,10 @@ export default function App() {
   const [authBusy, setAuthBusy] = useState(false);
   const [emergencyContactName, setEmergencyContactName] = useState("");
   const [emergencyContactPhone, setEmergencyContactPhone] = useState("");
+  const [profileName, setProfileName] = useState("");
+  const [bikeBrand, setBikeBrand] = useState("");
+  const [bikeModel, setBikeModel] = useState("");
+  const [bikeType, setBikeType] = useState("");
   const [accountRides, setAccountRides] = useState([]);
 
   const [riderName, setRiderName] = useState("");
@@ -66,6 +70,10 @@ export default function App() {
         setAccount(user); setRiderName(user.name || "");
         setEmergencyContactName(user.emergencyContactName || "");
         setEmergencyContactPhone(user.emergencyContactPhone || "");
+        setProfileName(user.name || "");
+        setBikeBrand(user.bikeBrand || "");
+        setBikeModel(user.bikeModel || "");
+        setBikeType(user.bikeType || "");
       })
       .catch(() => sessionStorage.removeItem(AUTH_TOKEN_KEY));
   }, []);
@@ -112,6 +120,10 @@ export default function App() {
     setAccount(data.user); setRiderName(data.user.name || "");
     setEmergencyContactName(data.user.emergencyContactName || "");
     setEmergencyContactPhone(data.user.emergencyContactPhone || "");
+    setProfileName(data.user.name || "");
+    setBikeBrand(data.user.bikeBrand || "");
+    setBikeModel(data.user.bikeModel || "");
+    setBikeType(data.user.bikeType || "");
     setAuthMode(null); setAuthPassword(""); setError("");
   }
 
@@ -140,6 +152,25 @@ export default function App() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not save contact.");
       setAccount(data.user); setAuthMode("profile"); setError("Emergency contact saved.");
+    } catch (error) { setError(error.message); }
+    finally { setAuthBusy(false); }
+  }
+
+  async function saveRiderProfile(event) {
+    event.preventDefault(); setAuthBusy(true); setError("");
+    try {
+      const token = sessionStorage.getItem(AUTH_TOKEN_KEY);
+      const response = await fetch(`${API}/api/auth/rider-profile`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ name: profileName, bikeBrand, bikeModel, bikeType }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save rider profile.");
+      setAccount(data.user);
+      setRiderName(data.user.name || "");
+      setAuthMode("profile");
+      setError("Rider profile saved.");
     } catch (error) { setError(error.message); }
     finally { setAuthBusy(false); }
   }
@@ -492,7 +523,26 @@ export default function App() {
                     <span>{ride.status}</span>
                   </div>) : <p>Your account-linked rides will appear here.</p>}
                 </div>
+                <button type="button" className="submit-button" onClick={() => { setProfileName(account?.name || ""); setBikeBrand(account?.bikeBrand || ""); setBikeModel(account?.bikeModel || ""); setBikeType(account?.bikeType || ""); setAuthMode("rider-profile"); setError(""); }}>Rider Profile</button>
                 <button type="button" className="submit-button" onClick={() => { setAuthMode("emergency-contact"); setError(""); }}>Emergency Contact</button>
+              </> : authMode === "rider-profile" ? <>
+                <h2>Rider Profile</h2>
+                <p>Add your bike details so your crew can recognize you on the ride.</p>
+                <form onSubmit={saveRiderProfile}>
+                  <label>Display name</label>
+                  <input value={profileName} onChange={(event) => setProfileName(event.target.value)} autoComplete="name" required minLength={2} maxLength={80} />
+                  <label>Bike brand</label>
+                  <input value={bikeBrand} onChange={(event) => setBikeBrand(event.target.value)} placeholder="e.g. Royal Enfield" maxLength={60} />
+                  <label>Bike model</label>
+                  <input value={bikeModel} onChange={(event) => setBikeModel(event.target.value)} placeholder="e.g. Himalayan 450" maxLength={80} />
+                  <label>Bike type</label>
+                  <select value={bikeType} onChange={(event) => setBikeType(event.target.value)}>
+                    <option value="">Choose bike type (optional)</option>
+                    {["Sport", "Cruiser", "Touring", "Adventure", "Commuter", "Other"].map((type) => <option key={type} value={type}>{type}</option>)}
+                  </select>
+                  <button className="submit-button" disabled={authBusy}>{authBusy ? "Saving..." : "Save rider profile"}</button>
+                </form>
+                <button type="button" className="auth-switch" onClick={() => { setAuthMode("profile"); setError(""); }}>Back to My Rides</button>
               </> : <>
                 <h2>Emergency Contact</h2>
                 <p>Keep someone you trust listed for your rides.</p>

@@ -23,9 +23,6 @@ export default function App() {
   const [riderName, setRiderName] = useState("");
   const [rideName, setRideName] = useState("Weekend Ride");
   const [destination, setDestination] = useState("");
-  const [stopInputs, setStopInputs] = useState([]);
-  const [stopSuggestions, setStopSuggestions] = useState([]);
-  const [selectedStops, setSelectedStops] = useState([]);
   const [createDestinationSuggestions, setCreateDestinationSuggestions] = useState([]);
   const [selectedCreateDestination, setSelectedCreateDestination] = useState(null);
   const [rideCodeInput, setRideCodeInput] = useState("");
@@ -58,30 +55,6 @@ export default function App() {
     return () => { clearTimeout(timer); controller.abort(); };
   }, [mode, destination, selectedCreateDestination]);
 
-
-  useEffect(() => {
-    if (mode !== "create" || stopInputs.length === 0) { setStopSuggestions([]); return; }
-    const controllers = [];
-    const timers = [];
-    stopInputs.forEach((query, index) => {
-      if (query.trim().length < 2 || selectedStops[index]?.query === query.trim()) return;
-      const controller = new AbortController();
-      controllers.push(controller);
-      timers.push(setTimeout(async () => {
-        try {
-          const response = await fetch("https://photon.komoot.io/api/?q=" + encodeURIComponent(query.trim()) + "&limit=5&lang=en", { signal: controller.signal });
-          if (!response.ok) return;
-          const data = await response.json();
-          const results = (data.features || []).map((feature) => {
-            const p = feature.properties || {}, c = feature.geometry?.coordinates || [];
-            return { name: p.name || p.city || p.street || "Place", address: [p.street,p.city,p.state,p.country].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", "), lat: Number(c[1]), lng: Number(c[0]), query: query.trim() };
-          }).filter((place) => Number.isFinite(place.lat) && Number.isFinite(place.lng));
-          setStopSuggestions((current) => { const next = [...current]; next[index] = results; return next; });
-        } catch (error) { if (error.name !== "AbortError") setStopSuggestions((current) => { const next = [...current]; next[index] = []; return next; }); }
-      }, 300));
-    });
-    return () => { timers.forEach(clearTimeout); controllers.forEach((controller) => controller.abort()); };
-  }, [mode, stopInputs, selectedStops]);
 
   useEffect(() => {
     const token = sessionStorage.getItem(AUTH_TOKEN_KEY);
@@ -309,17 +282,7 @@ export default function App() {
         if (!feature) throw new Error("Destination not found. Choose a result from the suggestions.");
         place = { name: feature.properties?.name || destination.trim(), address: [feature.properties?.city,feature.properties?.state,feature.properties?.country].filter(Boolean).join(", "), lat: Number(feature.geometry.coordinates[1]), lng: Number(feature.geometry.coordinates[0]) };
       }
-      const resolvedStops = [];
-      for (let index = 0; index < stopInputs.length; index += 1) {
-        if (!stopInputs[index].trim()) continue;
-        const selected = selectedStops[index];
-        if (!selected || selected.query !== stopInputs[index].trim()) {
-          throw new Error("Choose a search result for Stop " + (index + 1) + " before creating the ride.");
-        }
-        resolvedStops.push({ name: selected.name, address: selected.address, lat: selected.lat, lng: selected.lng });
-      }
-
-      const routePoints = [start, ...resolvedStops, place];
+      const routePoints = [start, place];
       const routeCoordinates = routePoints.map((point) => point.lng + "," + point.lat).join(";");
       const routeResponse = await fetch("https://router.project-osrm.org/route/v1/driving/" + routeCoordinates + "?overview=full&geometries=geojson");
       const routeData = await routeResponse.json();
@@ -327,7 +290,7 @@ export default function App() {
       const bestRoute = routeData.routes[0];
       const route = bestRoute.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
       const destinationLabel = [place.name, place.address].filter(Boolean).join(", ");
-      const navigation = { destination: place.name, destinationName: destinationLabel, destinationLat: place.lat, destinationLng: place.lng, route, stops: resolvedStops, distance: Number((bestRoute.distance / 1000).toFixed(1)), duration: Math.ceil(bestRoute.duration / 60) };
+      const navigation = { destination: place.name, destinationName: destinationLabel, destinationLat: place.lat, destinationLng: place.lng, route, stops: [], distance: Number((bestRoute.distance / 1000).toFixed(1)), duration: Math.ceil(bestRoute.duration / 60) };
       const response = await fetch(`${API}/api/rides`, {
         method: "POST",
         headers: {
@@ -667,47 +630,7 @@ export default function App() {
                       </div>
                     )}
                   </div>
-                  <div className="create-stops">
-                    <div className="create-stops-heading">
-                      <div>
-                        <strong>Stops along the way</strong>
-                        <small>Optional · add up to 5 stops in route order</small>
-                      </div>
-                      <button type="button" className="add-stop-button" disabled={stopInputs.length >= 5} onClick={() => { setStopInputs((current) => [...current, ""]); setSelectedStops((current) => [...current, null]); setStopSuggestions((current) => [...current, []]); }}>+ Add stop</button>
-                    </div>
-                    {stopInputs.map((stop, index) => (
-                      <div className="create-stop-row" key={index}>
-                        <label htmlFor={"ride-stop-" + index}>Stop {index + 1}</label>
-                        <div className="create-destination-field">
-                          <input id={"ride-stop-" + index} value={stop} autoComplete="off" onChange={(event) => {
-                            const value = event.target.value;
-                            setStopInputs((current) => current.map((text, stopIndex) => stopIndex === index ? value : text));
-                            setSelectedStops((current) => current.map((place, stopIndex) => stopIndex === index ? null : place));
-                            setStopSuggestions((current) => { const next = [...current]; next[index] = []; return next; });
-                          }} placeholder="Search a place or address" />
-                          {(stopSuggestions[index] || []).length > 0 && !selectedStops[index] && (
-                            <div className="create-destination-results">
-                              {(stopSuggestions[index] || []).map((place) => (
-                                <button type="button" key={String(place.lat) + "-" + String(place.lng)} onClick={() => {
-                                  setStopInputs((current) => current.map((text, stopIndex) => stopIndex === index ? place.name : text));
-                                  setSelectedStops((current) => { const next = [...current]; next[index] = { ...place, query: place.name }; return next; });
-                                  setStopSuggestions((current) => { const next = [...current]; next[index] = []; return next; });
-                                }}>
-                                  <strong>{place.name}</strong><small>{place.address}</small>
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                        <button type="button" className="remove-stop-button" aria-label={"Remove stop " + (index + 1)} onClick={() => {
-                          setStopInputs((current) => current.filter((_, stopIndex) => stopIndex !== index));
-                          setSelectedStops((current) => current.filter((_, stopIndex) => stopIndex !== index));
-                          setStopSuggestions((current) => current.filter((_, stopIndex) => stopIndex !== index));
-                        }}>Remove</button>
-                      </div>
-                    ))}
-                  </div>
-                  <p className="create-route-hint">Your current GPS location, stops in the order shown, and final destination prepare the shared route before the ride is created.</p>
+                  <p className="create-route-hint">Your current GPS location and final destination prepare the shared route before the ride is created.</p>
 
                   <button
                     type="submit"

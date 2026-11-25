@@ -1380,3 +1380,111 @@ h1 span { color:#d4b56e; }
 .account-history-row { border-top-color:#39362c; }
 .account-chip { background:#171815; border-color:#51452c; color:#d4b56e; }
 .account-link { color:#d4b56e; }
+
+
+/* Rider profile bike-type dropdown — matched to CONVOY's graphite and brass palette */
+.profile-select-wrap {
+  position: relative;
+  width: 100%;
+}
+.profile-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  min-height: 53px;
+  padding: 13px 14px;
+  border: 1px solid #39362c;
+  border-radius: 10px;
+  background: #0f100e;
+  color: #f2eee5;
+  text-align: left;
+  font: inherit;
+  font-size: 15px;
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.profile-select-trigger:hover,
+.profile-select-trigger.is-open {
+  border-color: #9b7b43;
+  background: #141511;
+}
+.profile-select-trigger:focus-visible {
+  outline: none;
+  border-color: #c6a15b;
+  box-shadow: 0 0 0 3px rgba(198,161,91,.16);
+}
+.profile-select-trigger .placeholder { color: #777366; }
+.profile-select-chevron {
+  color: #d4b56e;
+  font-size: 22px;
+  line-height: 1;
+  transition: transform .18s ease;
+}
+.profile-select-trigger.is-open .profile-select-chevron { transform: rotate(180deg); }
+.profile-select-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  overflow: hidden;
+  padding: 6px;
+  border: 1px solid rgba(212,181,110,.28);
+  border-radius: 12px;
+  background: #171815;
+  box-shadow: 0 18px 42px rgba(0,0,0,.52), 0 0 0 1px rgba(0,0,0,.18);
+  animation: profile-menu-in .14s ease-out;
+}
+.profile-select-option,
+.profile-select-clear {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 40px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #e8e1d3;
+  text-align: left;
+  font: inherit;
+  font-size: 14px;
+  transition: background .15s ease, color .15s ease;
+}
+.profile-select-option:hover,
+.profile-select-option:focus-visible {
+  outline: none;
+  background: #29261e;
+  color: #f5d99a;
+}
+.profile-select-option.selected {
+  background: rgba(198,161,91,.13);
+  color: #e3c47e;
+}
+.profile-select-option.selected:hover { background: rgba(198,161,91,.2); }
+.profile-select-check { color: #d4b56e; font-size: 15px; }
+.profile-select-clear {
+  justify-content: center;
+  min-height: 36px;
+  margin-top: 5px;
+  border-top: 1px solid #39362c;
+  border-radius: 0;
+  color: #a9a293;
+  font-size: 12px;
+}
+.profile-select-clear:hover,
+.profile-select-clear:focus-visible {
+  outline: none;
+  color: #d4b56e;
+  background: #222119;
+}
+@keyframes profile-menu-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-select-trigger, .profile-select-chevron, .profile-select-option { transition: none; }
+  .profile-select-menu { animation: none; }
+}

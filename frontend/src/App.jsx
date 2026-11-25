@@ -505,7 +505,7 @@ export default function App() {
                 </form>
                 <button type="button" className="auth-switch" onClick={() => { setAuthMode("profile"); setError(""); }}>Back to My Rides</button>
               </>}
-            </>>
+            </> : <>
               <h2>{authMode === "register" ? "Create your account" : "Welcome back"}</h2>
               <p>{authMode === "register" ? "Set up your account and bring your crew along." : "Sign in to pick up where your crew left off."}</p>
               <div id="google-signin-button" className="google-signin-button" />

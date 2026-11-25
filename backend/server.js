@@ -75,6 +75,9 @@ app.post("/api/rides", async (req, res) => {
   try {
     const { name, destination, creatorName, navigation } = req.body || {};
     if (name != null && typeof name !== "string") return res.status(400).json({ error: "Ride name must be text." });
+    if (!navigation) {
+      return res.status(400).json({ error: "Navigation is missing. Enable location, choose a destination, and wait for the route to calculate before creating the ride." });
+    }
     let initialNavigation = null;
     if (navigation) {
       const { destinationLat, destinationLng, route, destinationName, distance, duration, stops } = navigation;

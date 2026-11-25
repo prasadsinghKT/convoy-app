@@ -399,7 +399,6 @@ export default function RideDashboard({
 
     rerouteInFlight.current = true;
     lastRerouteAt.current = Date.now();
-    let cancelled = false;
 
     (async () => {
       try {
@@ -416,8 +415,6 @@ export default function RideDashboard({
 
         const next = data.routes[0];
         const nextRoute = next.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
-        if (cancelled) return;
-
         setRoute(nextRoute);
         setDistance((next.distance / 1000).toFixed(1));
         setDuration(Math.ceil(next.duration / 60));
@@ -452,13 +449,12 @@ export default function RideDashboard({
           }
         }
       } catch (error) {
-        if (!cancelled) setNotice(error.message || "Automatic rerouting failed.");
+        setNotice(error.message || "Automatic rerouting failed.");
       } finally {
         rerouteInFlight.current = false;
       }
     })();
 
-    return () => { cancelled = true; };
   }, [
     location,
     route,

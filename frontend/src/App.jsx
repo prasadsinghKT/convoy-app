@@ -10,7 +10,7 @@ const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
 
 export default function App() {
   const [mode, setMode] = useState(null);
-  const [authMode, setAuthMode] = useState(null);
+  const [authMode, setAuthMode] = useState("welcome");
   const [account, setAccount] = useState(null);
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
@@ -62,6 +62,7 @@ export default function App() {
     fetch(`${API}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
       .then(async (response) => { if (!response.ok) throw new Error("Session expired"); return response.json(); })
       .then(({ user }) => {
+        setAuthMode(null);
         setAccount(user); setRiderName(user.name || "");
         setEmergencyContactName(user.emergencyContactName || "");
         setEmergencyContactPhone(user.emergencyContactPhone || "");
@@ -144,7 +145,7 @@ export default function App() {
   }
 
   function signOut() {
-    sessionStorage.removeItem(AUTH_TOKEN_KEY); setAccount(null); setAuthMode(null); setError("");
+    sessionStorage.removeItem(AUTH_TOKEN_KEY); setAccount(null); setAuthMode("welcome"); setError("");
   }
 
   // RESTORE THE ACTIVE RIDE AFTER A PAGE REFRESH.
@@ -261,6 +262,7 @@ export default function App() {
   async function handleCreateRide(e) {
     e.preventDefault();
     setError("");
+    if (!account) { setAuthMode("welcome"); return; }
 
     if (!riderName.trim()) {
       setError("Enter your name.");
@@ -459,16 +461,24 @@ export default function App() {
 
         <div className="nav-actions">
           {account ? <><button className="account-chip" onClick={() => setAuthMode("profile")}>{account.name}</button><button className="nav-button" onClick={signOut}>Sign out</button></> : <button className="account-link" onClick={() => setAuthMode("login")}>Sign in</button>}
-          <button className="nav-button" onClick={() => { setMode("create"); setError(""); }}>Start a Ride →</button>
+          <button className="nav-button" onClick={() => { if (!account) { setAuthMode("welcome"); return; } setMode("create"); setError(""); }}>Start a Ride →</button>
         </div>
       </nav>
 
 
       {authMode && (
-        <div className="account-modal-backdrop">
-          <section className="account-modal">
-            <button className="close-button" onClick={() => { setAuthMode(null); setError(""); }}>×</button>
-            {authMode === "profile" ? <>
+        <div className={`account-modal-backdrop ${authMode === "welcome" ? "welcome-backdrop" : ""}`}>
+          <section className={`account-modal ${authMode === "welcome" ? "welcome-modal" : ""}`}>
+            {authMode !== "welcome" && <button className="close-button" onClick={() => { setAuthMode(null); setError(""); }}>×</button>}
+            {authMode === "welcome" ? <div className="welcome-content">
+              <div className="welcome-symbol">◉</div>
+              <p className="welcome-kicker">THE ROAD, SHARED</p>
+              <h1>Good rides.<br/><span>Better together.</span></h1>
+              <p className="welcome-copy">Bring your people along. Keep your crew connected from the first mile to the last.</p>
+              <button className="submit-button welcome-primary" onClick={() => { setAuthMode("register"); setError(""); }}>Create your account <span>→</span></button>
+              <button className="welcome-secondary" onClick={() => { setAuthMode("login"); setError(""); }}>Already have an account? <strong>Sign in</strong></button>
+              <div className="welcome-footnote"><span>⌁</span> Made for the journey</div>
+            </div> : authMode === "profile" ? <>
               <h2>Your CONVOY account</h2><p>{account?.email}</p>
               <div className="account-history">
                 <h3>Recent rides</h3>
@@ -486,7 +496,7 @@ export default function App() {
               </form>
             </> : <>
               <h2>{authMode === "register" ? "Create your account" : "Welcome back"}</h2>
-              <p>Sign in to link your rides and crew history to your account.</p>
+              <p>{authMode === "register" ? "Set up your account and bring your crew along." : "Sign in to pick up where your crew left off."}</p>
               <div id="google-signin-button" className="google-signin-button" />
               {!GOOGLE_CLIENT_ID && <p className="google-setup-note">Google sign-in will appear once the Google client ID is configured.</p>}
               <div className="auth-divider"><span>OR CONTINUE WITH EMAIL</span></div>

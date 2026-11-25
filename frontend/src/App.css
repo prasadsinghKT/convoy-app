@@ -603,3 +603,37 @@ footer {
 .automatic-crew p {
   margin: 5px 0;
 }
+
+/* ---------- My Rides ---------- */
+.nav-actions { display:flex; align-items:center; gap:12px; }
+.nav-link { border:1px solid #dfe5dc; background:#fffefa; color:#294634; border-radius:28px; padding:11px 18px; font-weight:600; }
+.nav-link:hover { background:#edf1e7; }
+.my-rides-page { max-width:900px; margin:0 auto; }
+.page-title { font-size:clamp(46px,6vw,72px); margin-bottom:16px; }
+.saved-rides-list { display:grid; gap:16px; margin-top:36px; }
+.saved-ride,.empty-rides { background:#fffefa; border:1px solid #e5e8df; border-radius:18px; padding:24px; }
+.saved-ride-top { display:flex; align-items:center; gap:14px; }
+.saved-ride-icon,.empty-rides-icon { width:46px; height:46px; border-radius:50%; display:grid; place-items:center; flex:0 0 auto; background:#e8eee4; color:#294634; font-size:22px; }
+.saved-ride-heading { flex:1; min-width:0; }
+.saved-ride-heading h2 { margin:0 0 5px; font-size:20px; color:#19251e; }
+.saved-ride-heading p { margin:0; color:#737971; font-size:14px; }
+.ride-code-chip { padding:8px 12px; border-radius:9px; background:#f0f2eb; color:#294634; font-weight:700; letter-spacing:1px; font-size:13px; }
+.saved-ride-meta { display:flex; justify-content:space-between; gap:12px; margin:20px 0 12px; color:#778078; font-size:13px; }
+.saved-ride-meta strong { color:#294634; }
+.saved-ride-toggle { border:0; background:transparent; color:#315c3c; font-weight:700; padding:10px 0 0; }
+.saved-ride-details { border-top:1px solid #e8e9e2; margin-top:16px; padding-top:18px; }
+.saved-ride-details > div { display:flex; justify-content:space-between; gap:18px; padding:8px 0; }
+.saved-ride-details small { color:#858c83; letter-spacing:.8px; font-size:10px; }
+.saved-ride-details strong { color:#243b2b; text-align:right; }
+.saved-ride-details p { color:#777f76; font-size:13px; line-height:1.5; }
+.empty-rides { margin-top:34px; max-width:520px; }
+.empty-rides h2 { color:#19251e; margin-bottom:8px; }
+.empty-rides p { color:#737971; line-height:1.6; }
+@media (max-width:650px) {
+  .nav-actions { gap:7px; } .nav-link { padding:9px 12px; font-size:12px; }
+  .saved-ride,.empty-rides { padding:18px; } .saved-ride-top { flex-wrap:wrap; }
+  .saved-ride-heading { flex-basis:calc(100% - 65px); } .ride-code-chip { margin-left:60px; }
+  .saved-ride-meta { flex-direction:column; gap:6px; }
+  .saved-ride-details > div { flex-direction:column; gap:4px; }
+  .saved-ride-details strong { text-align:left; }
+}

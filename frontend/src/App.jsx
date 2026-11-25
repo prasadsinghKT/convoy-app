@@ -5,9 +5,34 @@ import RideDashboard from "./RideDashboard";
 import "./App.css";
 
 const API = "http://localhost:4000";
+const HISTORY_KEY = "convoy.myRides.v1";
+
+function readRideHistory() {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); }
+  catch { return []; }
+}
+
+function rememberRide(ride, riderId, riderName) {
+  const history = readRideHistory();
+  const entry = {
+    rideCode: ride.rideCode,
+    name: ride.name || "Untitled ride",
+    destination: ride.destination || "Destination not set",
+    riderId,
+    riderName,
+    savedAt: new Date().toISOString(),
+    memberCount: (ride.members || []).filter((member) => member.status !== "left").length,
+  };
+  const next = [entry, ...history.filter((item) => item.rideCode !== entry.rideCode)].slice(0, 20);
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+  return next;
+}
 
 export default function App() {
   const [mode, setMode] = useState(null);
+  const [showMyRides, setShowMyRides] = useState(false);
+  const [rideHistory, setRideHistory] = useState(readRideHistory);
+  const [expandedRide, setExpandedRide] = useState(null);
 
   const [riderName, setRiderName] = useState("");
   const [rideName, setRideName] = useState("Weekend Ride");
@@ -107,7 +132,7 @@ export default function App() {
 
       setRide(data.ride);
       setRiderId(data.riderId);
-      setMembers(data.ride.members || []);
+      setMembers(data.ride.members || []);\n      setRideHistory(rememberRide(data.ride, data.riderId, riderName.trim()));
     } catch (err) {
       setError(err.message || "Unable to create ride.");
     } finally {
@@ -161,6 +186,7 @@ export default function App() {
       setRide(data.ride);
       setRiderId(data.riderId);
       setMembers(data.ride.members || []);
+      setRideHistory(rememberRide(data.ride, data.riderId, riderName.trim()));
     } catch (err) {
       setError(err.message || "Unable to join ride.");
     } finally {
@@ -214,18 +240,46 @@ export default function App() {
           CONVOY
         </div>
 
+        <div className="nav-actions">
+          <button className="nav-link" onClick={() => { setShowMyRides((value) => !value); setMode(null); }}>
+            {showMyRides ? "Home" : `My Rides${rideHistory.length ? ` · ${rideHistory.length}` : ""}`}
+          </button>
         <button
           className="nav-button"
           onClick={() => {
             setMode("create");
+            setShowMyRides(false);
             setError("");
           }}
         >
           Start a Ride →
         </button>
+        </div>
       </nav>
 
       <div className="container">
+        {showMyRides ? (
+          <section className="my-rides-page">
+            <div className="eyebrow">YOUR JOURNEYS</div>
+            <h1 className="page-title">My <span>Rides.</span></h1>
+            <p className="hero-description">Your recently created and joined convoys, all in one place.</p>
+            {rideHistory.length === 0 ? (
+              <div className="empty-rides"><h2>No rides saved yet</h2><p>Create a ride or join your friends with a ride code. Your rides will appear here.</p></div>
+            ) : (
+              <div className="saved-rides-list">
+                {rideHistory.map((item) => (
+                  <article className="saved-ride" key={item.rideCode}>
+                    <div className="saved-ride-top"><div className="saved-ride-icon">↗</div><div className="saved-ride-heading"><h2>{item.name}</h2><p>{item.destination || "Destination not set"}</p></div><span className="ride-code-chip">{item.rideCode}</span></div>
+                    <div className="saved-ride-meta"><span><strong>{item.memberCount || 1}</strong> riders at last save</span><span>Saved {new Date(item.savedAt).toLocaleDateString()}</span></div>
+                    {expandedRide === item.rideCode && <div className="saved-ride-details"><div><small>RIDE CODE</small><strong>{item.rideCode}</strong></div><div><small>CREATED / JOINED AS</small><strong>{item.riderName}</strong></div><div><small>DESTINATION</small><strong>{item.destination || "Not set yet"}</strong></div><p>Ride history is saved in this browser. Use the ride code to rejoin when the ride server is running.</p><button className="submit-button" onClick={() => { setRideCodeInput(item.rideCode); setRiderName(item.riderName || ""); setMode("join"); setShowMyRides(false); setError(""); }}>Rejoin with this code →</button></div>}
+                    <button className="saved-ride-toggle" onClick={() => setExpandedRide((current) => current === item.rideCode ? null : item.rideCode)}>{expandedRide === item.rideCode ? "Hide details ↑" : "View ride details →"}</button>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        ) : (
+        <>
         <section className="hero">
           <div className="eyebrow">
             GROUP RIDES. CONNECTED JOURNEYS.
@@ -412,6 +466,8 @@ export default function App() {
         </section>
 
         <footer>MADE FOR THE JOURNEY · CONVOY</footer>
+        </>
+        )}
       </div>
     </main>
   );

@@ -482,7 +482,7 @@ export default function App() {
               <button className="submit-button welcome-primary" onClick={() => { setAuthMode("register"); setError(""); }}>Create your account <span>→</span></button>
               <button className="welcome-secondary" onClick={() => { setAuthMode("login"); setError(""); }}>Already have an account? <strong>Sign in</strong></button>
               <div className="welcome-footnote"><span>⌁</span> Made for the journey</div>
-            </div> : authMode === "profile" ? <>
+            </div> : ["profile", "emergency-contact"].includes(authMode) ? <>
               {authMode === "profile" ? <>
                 <h2>My Rides</h2><p>{account?.email}</p>
                 <div className="account-history">
@@ -505,7 +505,7 @@ export default function App() {
                 </form>
                 <button type="button" className="auth-switch" onClick={() => { setAuthMode("profile"); setError(""); }}>Back to My Rides</button>
               </>}
-            </> : <>
+            </>>
               <h2>{authMode === "register" ? "Create your account" : "Welcome back"}</h2>
               <p>{authMode === "register" ? "Set up your account and bring your crew along." : "Sign in to pick up where your crew left off."}</p>
               <div id="google-signin-button" className="google-signin-button" />

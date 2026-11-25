@@ -371,6 +371,7 @@ export default function RideDashboard({
   const [sosAlert, setSosAlert] = useState(null);
   const [elapsedNow, setElapsedNow] = useState(Date.now());
   const [showCrew, setShowCrew] = useState(false);
+  const [showActivity, setShowActivity] = useState(false);
 
   // SEPARATION SIMULATION
   const [simulatedRiderLocation, setSimulatedRiderLocation] = useState(null);
@@ -941,6 +942,13 @@ export default function RideDashboard({
           >
             Crew ({activeMembers.length})
           </button>
+          <button
+            className="secondary-button"
+            onClick={() => setShowActivity((previous) => !previous)}
+            aria-expanded={showActivity}
+          >
+            Activity
+          </button>
 
           {!isRideAdmin && <button className="secondary-button" onClick={requestToLeave} disabled={exitLoading}>{exitLoading ? "Sending..." : "Request to leave"}</button>}
           {isRideAdmin && ride.status !== "completed" && <button className="secondary-button" onClick={() => changeRideStatus("end")} disabled={actionLoading}>End ride</button>}
@@ -1115,13 +1123,22 @@ export default function RideDashboard({
         </section>
       )}
 
-      <section className="crew-panel">
-        <div className="section-heading"><h2>Ride activity</h2><span>Latest events</span></div>
-        {(ride.events || []).slice(0, 8).map((event) => (
-          <div className="activity-row" key={event.id}><span className="activity-dot" /><div><strong>{event.message}</strong><small>{new Date(event.createdAt).toLocaleString()}</small></div></div>
-        ))}
-        {(!ride.events || ride.events.length === 0) && <p>No activity recorded yet.</p>}
-      </section>
+      {showActivity && (
+        <section className="crew-panel map-drawer activity-drawer">
+          <div className="section-heading">
+            <h2>Ride activity</h2>
+            <button className="secondary-button" onClick={() => setShowActivity(false)}>Close</button>
+          </div>
+          <span className="activity-subtitle">Latest events</span>
+          {(ride.events || []).slice(0, 8).map((event) => (
+            <div className="activity-row" key={event.id}>
+              <span className="activity-dot" />
+              <div><strong>{event.message}</strong><small>{new Date(event.createdAt).toLocaleString()}</small></div>
+            </div>
+          ))}
+          {(!ride.events || ride.events.length === 0) && <p>No activity recorded yet.</p>}
+        </section>
+      )}
 
       {/* MAP */}
       <section className="nav-map-card">

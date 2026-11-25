@@ -85,18 +85,21 @@ export async function getAccount(userId) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   return user ? publicUser(user) : null;
 }
-export async function updateRiderProfile(userId, { name, bikeBrand, bikeModel, bikeType }) {
+export async function updateRiderProfile(userId, { name, bikeBrand, bikeModel, bikeType, ridingExperience }) {
   const normalizedName = String(name || "").trim();
   const brand = String(bikeBrand || "").trim();
   const model = String(bikeModel || "").trim();
   const type = String(bikeType || "").trim();
+  const experience = String(ridingExperience || "").trim();
   if (normalizedName.length < 2 || normalizedName.length > 80) return { error: "Name must be between 2 and 80 characters.", status: 400 };
   if (brand.length > 60 || model.length > 80) return { error: "Bike brand or model is too long.", status: 400 };
   const allowedTypes = ["Sport", "Cruiser", "Touring", "Adventure", "Commuter", "Other"];
   if (type && !allowedTypes.includes(type)) return { error: "Choose a valid bike type.", status: 400 };
+  const allowedExperience = ["Beginner", "Intermediate", "Experienced"];
+  if (experience && !allowedExperience.includes(experience)) return { error: "Choose a valid riding experience level.", status: 400 };
   const user = await prisma.user.update({
     where: { id: userId },
-    data: { name: normalizedName, bikeBrand: brand || null, bikeModel: model || null, bikeType: type || null },
+    data: { name: normalizedName, bikeBrand: brand || null, bikeModel: model || null, bikeType: type || null, ridingExperience: experience || null },
   });
   return { user: publicUser(user) };
 }
@@ -108,7 +111,7 @@ export async function updateEmergencyContact(userId, { emergencyContactName, eme
   return { user: publicUser(user) };
 }
 function publicUser(user) {
-  return { id: user.id, email: user.email, name: user.name, emergencyContactName: user.emergencyContactName, emergencyContactPhone: user.emergencyContactPhone, bikeBrand: user.bikeBrand, bikeModel: user.bikeModel, bikeType: user.bikeType, createdAt: user.createdAt };
+  return { id: user.id, email: user.email, name: user.name, emergencyContactName: user.emergencyContactName, emergencyContactPhone: user.emergencyContactPhone, bikeBrand: user.bikeBrand, bikeModel: user.bikeModel, bikeType: user.bikeType, ridingExperience: user.ridingExperience, createdAt: user.createdAt };
 }
 
 export async function getAccountRideHistory(userId) {

@@ -431,8 +431,8 @@ export default function RideDashboard({
               method: "PUT",
               headers: {
                 "Content-Type": "application/json",
-                ...(sessionStorage.getItem("convoy.authToken")
-                  ? { Authorization: `Bearer ${sessionStorage.getItem("convoy.authToken")}` }
+                ...(localStorage.getItem("convoy.authToken")
+                  ? { Authorization: `Bearer ${localStorage.getItem("convoy.authToken")}` }
                   : {}),
               },
               body: JSON.stringify({
@@ -563,7 +563,7 @@ export default function RideDashboard({
           method: "PUT",
           headers: {
             "Content-Type": "application/json",
-          ...(sessionStorage.getItem("convoy.authToken") ? { Authorization: `Bearer ${sessionStorage.getItem("convoy.authToken")}` } : {}),
+          ...(localStorage.getItem("convoy.authToken") ? { Authorization: `Bearer ${localStorage.getItem("convoy.authToken")}` } : {}),
           },
           body: JSON.stringify({
             adminId: currentRiderId,
@@ -801,7 +801,7 @@ export default function RideDashboard({
           method: "PUT",
           headers: {
             "Content-Type": "application/json",
-          ...(sessionStorage.getItem("convoy.authToken") ? { Authorization: `Bearer ${sessionStorage.getItem("convoy.authToken")}` } : {}),
+          ...(localStorage.getItem("convoy.authToken") ? { Authorization: `Bearer ${localStorage.getItem("convoy.authToken")}` } : {}),
           },
           body: JSON.stringify({
             adminId: currentRiderId,
@@ -927,7 +927,7 @@ export default function RideDashboard({
     if (!isRideAdmin || actionLoading) return;
     setActionLoading(true);
     try {
-      const response = await fetch(API + "/api/rides/" + encodeURIComponent(ride.rideCode) + "/status", { method: "PUT", headers: { "Content-Type": "application/json", ...(sessionStorage.getItem("convoy.authToken") ? { Authorization: `Bearer ${sessionStorage.getItem("convoy.authToken")}` } : {}) }, body: JSON.stringify({ adminId: currentRiderId, action }) });
+      const response = await fetch(API + "/api/rides/" + encodeURIComponent(ride.rideCode) + "/status", { method: "PUT", headers: { "Content-Type": "application/json", ...(localStorage.getItem("convoy.authToken") ? { Authorization: `Bearer ${localStorage.getItem("convoy.authToken")}` } : {}) }, body: JSON.stringify({ adminId: currentRiderId, action }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not update ride status.");
       setMoving(data.ride.status === "active");
@@ -941,7 +941,7 @@ export default function RideDashboard({
   async function requestToLeave() {
     setExitLoading(true);
     try {
-      const response = await fetch(API + "/api/rides/" + encodeURIComponent(ride.rideCode) + "/exit-requests", { method: "POST", headers: { "Content-Type": "application/json", ...(sessionStorage.getItem("convoy.authToken") ? { Authorization: `Bearer ${sessionStorage.getItem("convoy.authToken")}` } : {}) }, body: JSON.stringify({ riderId: currentRiderId }) });
+      const response = await fetch(API + "/api/rides/" + encodeURIComponent(ride.rideCode) + "/exit-requests", { method: "POST", headers: { "Content-Type": "application/json", ...(localStorage.getItem("convoy.authToken") ? { Authorization: `Bearer ${localStorage.getItem("convoy.authToken")}` } : {}) }, body: JSON.stringify({ riderId: currentRiderId }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not request exit.");
       setNotice("Exit request sent to the Admin.");
@@ -949,7 +949,7 @@ export default function RideDashboard({
   }
   async function reviewExit(requestId, decision) {
     try {
-      const response = await fetch(API + "/api/rides/" + encodeURIComponent(ride.rideCode) + "/exit-requests/" + encodeURIComponent(requestId), { method: "PUT", headers: { "Content-Type": "application/json", ...(sessionStorage.getItem("convoy.authToken") ? { Authorization: `Bearer ${sessionStorage.getItem("convoy.authToken")}` } : {}) }, body: JSON.stringify({ adminId: currentRiderId, decision }) });
+      const response = await fetch(API + "/api/rides/" + encodeURIComponent(ride.rideCode) + "/exit-requests/" + encodeURIComponent(requestId), { method: "PUT", headers: { "Content-Type": "application/json", ...(localStorage.getItem("convoy.authToken") ? { Authorization: `Bearer ${localStorage.getItem("convoy.authToken")}` } : {}) }, body: JSON.stringify({ adminId: currentRiderId, decision }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not review request.");
       setNotice("Exit request " + decision + ".");
@@ -958,7 +958,7 @@ export default function RideDashboard({
   async function sendSos() {
     if (!window.confirm("Send an SOS alert to everyone in this ride?")) return;
     try {
-      const response = await fetch(API + "/api/rides/" + encodeURIComponent(ride.rideCode) + "/sos", { method: "POST", headers: { "Content-Type": "application/json", ...(sessionStorage.getItem("convoy.authToken") ? { Authorization: `Bearer ${sessionStorage.getItem("convoy.authToken")}` } : {}) }, body: JSON.stringify({ riderId: currentRiderId, details: location ? "Current GPS location attached to ride event." : "GPS unavailable." }) });
+      const response = await fetch(API + "/api/rides/" + encodeURIComponent(ride.rideCode) + "/sos", { method: "POST", headers: { "Content-Type": "application/json", ...(localStorage.getItem("convoy.authToken") ? { Authorization: `Bearer ${localStorage.getItem("convoy.authToken")}` } : {}) }, body: JSON.stringify({ riderId: currentRiderId, details: location ? "Current GPS location attached to ride event." : "GPS unavailable." }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not send SOS.");
       setNotice("SOS alert shared with connected crew members.");

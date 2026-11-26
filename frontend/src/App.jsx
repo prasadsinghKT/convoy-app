@@ -6,6 +6,12 @@ import "./App.css";
 
 const API = "https://convoy-app-lzd3.onrender.com";
 const HISTORY_KEY = "convoy.myRides.v1";
+const ACTIVE_RIDE_KEY = "convoy.activeRide.v1";
+
+function readActiveRide() {
+  try { return JSON.parse(localStorage.getItem(ACTIVE_RIDE_KEY) || "null"); }
+  catch { return null; }
+}
 
 function readRideHistory() {
   try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); }
@@ -34,13 +40,13 @@ export default function App() {
   const [rideHistory, setRideHistory] = useState(readRideHistory);
   const [expandedRide, setExpandedRide] = useState(null);
 
-  const [riderName, setRiderName] = useState("");
+  const [riderName, setRiderName] = useState(() => readActiveRide()?.riderName || "");
   const [rideName, setRideName] = useState("Weekend Ride");
   const [destination, setDestination] = useState("");
   const [rideCodeInput, setRideCodeInput] = useState("");
 
-  const [ride, setRide] = useState(null);
-  const [riderId, setRiderId] = useState(null);
+  const [ride, setRide] = useState(() => readActiveRide()?.ride || null);
+  const [riderId, setRiderId] = useState(() => readActiveRide()?.riderId || null);
   const [members, setMembers] = useState([]);
   const [socketConnection, setSocketConnection] = useState(null);
 
@@ -48,6 +54,14 @@ export default function App() {
   const [loading, setLoading] = useState(false);
 
   const socketRef = useRef(null);
+
+  useEffect(() => {
+    if (ride && riderId) {
+      localStorage.setItem(ACTIVE_RIDE_KEY, JSON.stringify({ ride, riderId, riderName }));
+    } else {
+      localStorage.removeItem(ACTIVE_RIDE_KEY);
+    }
+  }, [ride, riderId, riderName]);
 
   // CONNECT TO RIDE SOCKET ROOM
   useEffect(() => {

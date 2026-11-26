@@ -117,11 +117,8 @@ function MapController({
 
   useEffect(() => {
     if (location && follow) {
-      map.setView(
-        [location.lat, location.lng],
-        17,
-        { animate: true }
-      );
+      // Keep the user's chosen zoom level; only follow the GPS position.
+      map.panTo([location.lat, location.lng], { animate: true });
     }
   }, [location, follow, map]);
 

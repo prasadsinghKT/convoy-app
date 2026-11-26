@@ -123,6 +123,7 @@ export async function getAccountRideHistory(userId) {
   });
   return memberships.map((membership) => ({
     rideCode: membership.ride.rideCode,
+    riderId: membership.riderId,
     name: membership.ride.name,
     destination: membership.ride.destination,
     status: membership.ride.status,

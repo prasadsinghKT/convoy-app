@@ -26,6 +26,8 @@ export default function App() {
   const [experienceOpen, setExperienceOpen] = useState(false);
   const [bikeTypeOpen, setBikeTypeOpen] = useState(false);
   const [accountRides, setAccountRides] = useState([]);
+  const [selectedHistoryRide, setSelectedHistoryRide] = useState(null);
+  const [historyDetailLoading, setHistoryDetailLoading] = useState(false);
 
   const [riderName, setRiderName] = useState("");
   const [rideName, setRideName] = useState("Weekend Ride");
@@ -64,7 +66,7 @@ export default function App() {
 
 
   useEffect(() => {
-    const token = sessionStorage.getItem(AUTH_TOKEN_KEY);
+    const token = localStorage.getItem(AUTH_TOKEN_KEY);
     if (!token) return;
     fetch(`${API}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
       .then(async (response) => { if (!response.ok) throw new Error("Session expired"); return response.json(); })
@@ -79,12 +81,12 @@ export default function App() {
         setBikeType(user.bikeType || "");
         setRidingExperience(user.ridingExperience || "");
       })
-      .catch(() => sessionStorage.removeItem(AUTH_TOKEN_KEY));
+      .catch(() => localStorage.removeItem(AUTH_TOKEN_KEY));
   }, []);
 
   useEffect(() => {
     if (authMode !== "profile" || !account) return;
-    const token = sessionStorage.getItem(AUTH_TOKEN_KEY);
+    const token = localStorage.getItem(AUTH_TOKEN_KEY);
     fetch(`${API}/api/auth/rides`, { headers: { Authorization: `Bearer ${token}` } })
       .then((response) => response.ok ? response.json() : { rides: [] })
       .then((data) => setAccountRides(data.rides || []))
@@ -120,7 +122,7 @@ export default function App() {
   }, [authMode]);
 
   function acceptAccount(data) {
-    sessionStorage.setItem(AUTH_TOKEN_KEY, data.token);
+    localStorage.setItem(AUTH_TOKEN_KEY, data.token);
     setAccount(data.user); setRiderName(data.user.name || "");
     setEmergencyContactName(data.user.emergencyContactName || "");
     setEmergencyContactPhone(data.user.emergencyContactPhone || "");
@@ -149,7 +151,7 @@ export default function App() {
   async function saveEmergencyContact(event) {
     event.preventDefault(); setAuthBusy(true);
     try {
-      const token = sessionStorage.getItem(AUTH_TOKEN_KEY);
+      const token = localStorage.getItem(AUTH_TOKEN_KEY);
       const response = await fetch(`${API}/api/auth/emergency-contact`, {
         method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ emergencyContactName, emergencyContactPhone }),
@@ -164,7 +166,7 @@ export default function App() {
   async function saveRiderProfile(event) {
     event.preventDefault(); setAuthBusy(true); setError("");
     try {
-      const token = sessionStorage.getItem(AUTH_TOKEN_KEY);
+      const token = localStorage.getItem(AUTH_TOKEN_KEY);
       const response = await fetch(`${API}/api/auth/rider-profile`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -180,10 +182,26 @@ export default function App() {
     finally { setAuthBusy(false); }
   }
 
+  async function showAccountRideDetails(accountRide) {
+    setSelectedHistoryRide(null);
+    setHistoryDetailLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}/api/rides/${encodeURIComponent(accountRide.rideCode)}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not load ride details.");
+      setSelectedHistoryRide({ ...accountRide, details: data });
+    } catch (err) {
+      setError(err.message || "Could not load ride details.");
+    } finally {
+      setHistoryDetailLoading(false);
+    }
+  }
+
   async function openAccountRide(accountRide) {
     setError("");
     try {
-      const token = sessionStorage.getItem(AUTH_TOKEN_KEY);
+      const token = localStorage.getItem(AUTH_TOKEN_KEY);
       if (!token || !accountRide?.rideCode || !accountRide?.riderId) {
         throw new Error("Could not find your saved rider session for this ride. Please sign in again.");
       }
@@ -192,7 +210,7 @@ export default function App() {
       if (!response.ok) throw new Error(rideData.error || "Could not open this ride.");
       const member = (rideData.members || []).find((item) => item.riderId === accountRide.riderId);
       if (!member || member.status === "left") throw new Error("Your rider session is no longer active for this ride.");
-      sessionStorage.setItem(RIDE_SESSION_KEY, JSON.stringify({ rideCode: rideData.rideCode, riderId: accountRide.riderId }));
+      localStorage.setItem(RIDE_SESSION_KEY, JSON.stringify({ rideCode: rideData.rideCode, riderId: accountRide.riderId }));
       setRide(rideData);
       setRiderId(accountRide.riderId);
       setMembers(rideData.members || []);
@@ -204,7 +222,7 @@ export default function App() {
   }
 
   function signOut() {
-    sessionStorage.removeItem(AUTH_TOKEN_KEY); setAccount(null); setAuthMode("welcome"); setError("");
+    localStorage.removeItem(AUTH_TOKEN_KEY); setAccount(null); setAuthMode("welcome"); setError("");
   }
 
   // RESTORE THE ACTIVE RIDE AFTER A PAGE REFRESH.
@@ -215,7 +233,7 @@ export default function App() {
       let savedSession;
 
       try {
-        const rawSession = sessionStorage.getItem(RIDE_SESSION_KEY);
+        const rawSession = localStorage.getItem(RIDE_SESSION_KEY);
         if (!rawSession) {
           setIsRestoring(false);
           return;
@@ -224,7 +242,7 @@ export default function App() {
         savedSession = JSON.parse(rawSession);
 
         if (!savedSession?.rideCode || !savedSession?.riderId) {
-          sessionStorage.removeItem(RIDE_SESSION_KEY);
+          localStorage.removeItem(RIDE_SESSION_KEY);
           setIsRestoring(false);
           return;
         }
@@ -254,7 +272,7 @@ export default function App() {
         setRiderName(restoredMember.name || "");
         setError("");
       } catch (restoreError) {
-        sessionStorage.removeItem(RIDE_SESSION_KEY);
+        localStorage.removeItem(RIDE_SESSION_KEY);
         if (!cancelled) {
           setError(restoreError.message || "Could not restore your ride.");
         }
@@ -276,7 +294,7 @@ export default function App() {
 
     const connection = io(API, {
       transports: ["websocket", "polling"],
-      auth: { token: sessionStorage.getItem(AUTH_TOKEN_KEY) || "" },
+      auth: { token: localStorage.getItem(AUTH_TOKEN_KEY) || "" },
     });
 
     socketRef.current = connection;
@@ -356,7 +374,7 @@ export default function App() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(sessionStorage.getItem(AUTH_TOKEN_KEY) ? { Authorization: `Bearer ${sessionStorage.getItem(AUTH_TOKEN_KEY)}` } : {}),
+          ...(localStorage.getItem(AUTH_TOKEN_KEY) ? { Authorization: `Bearer ${localStorage.getItem(AUTH_TOKEN_KEY)}` } : {}),
         },
         body: JSON.stringify({
           name: rideName.trim() || "Weekend Ride",
@@ -379,7 +397,7 @@ export default function App() {
         throw new Error("Ride created without navigation. Please enable location and create the ride again after the route is calculated.");
       }
 
-      sessionStorage.setItem(
+      localStorage.setItem(
         RIDE_SESSION_KEY,
         JSON.stringify({
           rideCode: data.ride.rideCode,
@@ -423,7 +441,7 @@ export default function App() {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            ...(sessionStorage.getItem(AUTH_TOKEN_KEY) ? { Authorization: `Bearer ${sessionStorage.getItem(AUTH_TOKEN_KEY)}` } : {}),
+            ...(localStorage.getItem(AUTH_TOKEN_KEY) ? { Authorization: `Bearer ${localStorage.getItem(AUTH_TOKEN_KEY)}` } : {}),
           },
           body: JSON.stringify({
             riderName: riderName.trim(),
@@ -441,7 +459,7 @@ export default function App() {
         throw new Error("The server did not return the joined ride details.");
       }
 
-      sessionStorage.setItem(
+      localStorage.setItem(
         RIDE_SESSION_KEY,
         JSON.stringify({
           rideCode: data.ride.rideCode,
@@ -467,7 +485,7 @@ export default function App() {
       socketRef.current = null;
     }
 
-    sessionStorage.removeItem(RIDE_SESSION_KEY);
+    localStorage.removeItem(RIDE_SESSION_KEY);
     setSocketConnection(null);
     setRide(null);
     setRiderId(null);
@@ -546,11 +564,38 @@ export default function App() {
                 <h2>My Rides</h2><p>{account?.email}</p>
                 <div className="account-history">
                   <h3>Recent rides</h3>
-                  {accountRides.length ? accountRides.map((ride) => <button type="button" className="account-history-row account-history-button" key={ride.rideCode} onClick={() => openAccountRide(ride)} aria-label={`Open ${ride.name}`}>
+                  {accountRides.length ? accountRides.map((ride) => <button type="button" className="account-history-row account-history-button" key={ride.rideCode} onClick={() => showAccountRideDetails(ride)} aria-label={`View details for ${ride.name}`}>
                     <div><strong>{ride.name}</strong><small>{ride.destination || "Destination not set"} · {ride.role}</small></div>
                     <span>{ride.status} · Open →</span>
                   </button>) : <p>Your account-linked rides will appear here.</p>}
                 </div>
+                {historyDetailLoading && <p>Loading ride details…</p>}
+                {selectedHistoryRide?.details && (() => {
+                  const detailRide = selectedHistoryRide.details;
+                  const startAt = detailRide.startedAt || selectedHistoryRide.startedAt;
+                  const endAt = detailRide.endedAt || selectedHistoryRide.endedAt;
+                  const durationMs = startAt ? Math.max(0, (endAt || Date.now()) - startAt - (detailRide.totalPausedMs || 0)) : null;
+                  const durationText = durationMs == null ? "Not recorded" : `${Math.floor(durationMs / 3600000)}h ${Math.floor((durationMs % 3600000) / 60000)}m`;
+                  const crew = detailRide.members || [];
+                  const events = detailRide.events || [];
+                  return <section className="account-history-detail">
+                    <h3>{detailRide.name || selectedHistoryRide.name} · Ride details</h3>
+                    <p><strong>Ride code:</strong> {detailRide.rideCode}</p>
+                    <p><strong>Destination:</strong> {detailRide.destination || "Not set"}</p>
+                    <p><strong>Status:</strong> {detailRide.status}</p>
+                    <p><strong>Started:</strong> {startAt ? new Date(startAt).toLocaleString() : "Not recorded"}</p>
+                    <p><strong>Ended:</strong> {endAt ? new Date(endAt).toLocaleString() : "Still active / not recorded"}</p>
+                    <p><strong>Duration:</strong> {durationText}</p>
+                    <p><strong>Route distance:</strong> {detailRide.navigation?.distance != null ? `${detailRide.navigation.distance} km (planned)` : "Not recorded"}</p>
+                    <p className="account-history-note">Actual distance travelled needs recorded GPS history; the value above is the planned route distance.</p>
+                    <h4>Crew timeline</h4>
+                    {crew.length ? crew.map((member) => <p key={member.riderId}><strong>{member.name}</strong> · joined {member.joinedAt ? new Date(member.joinedAt).toLocaleString() : "time not recorded"}{member.leftAt ? ` · left ${new Date(member.leftAt).toLocaleString()}` : member.status === "left" ? " · left (time not recorded)" : " · still in ride"}</p>) : <p>No crew details recorded.</p>}
+                    <h4>Ride activity</h4>
+                    {events.length ? events.map((event) => <p key={event.id || `${event.eventType}-${event.createdAt}`}>{event.createdAt ? new Date(event.createdAt).toLocaleString() : "Time not recorded"} · {event.message}</p>) : <p>No activity timeline recorded.</p>}
+                    {["waiting", "active", "paused"].includes(detailRide.status) && <button type="button" className="submit-button" onClick={() => openAccountRide(selectedHistoryRide)}>Rejoin this ride</button>}
+                    <button type="button" className="auth-switch" onClick={() => setSelectedHistoryRide(null)}>Close details</button>
+                  </section>;
+                })()}
                 <button type="button" className="submit-button" onClick={() => { setAuthMode("rider-profile-summary"); setError(""); }}>Rider Profile</button>
                 <button type="button" className="submit-button" onClick={() => { setAuthMode("emergency-contact"); setError(""); }}>Emergency Contact</button>
               </> : authMode === "rider-profile-summary" ? <>

@@ -1727,3 +1727,23 @@ html, body, #root {
     padding-bottom: max(22px, env(safe-area-inset-bottom));
   }
 }
+
+
+.account-history-button {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.account-history-button:hover,
+.account-history-button:focus-visible {
+  background: rgba(201, 166, 91, 0.09);
+  outline: 1px solid rgba(201, 166, 91, 0.45);
+}
+.account-history-button > span {
+  white-space: nowrap;
+}

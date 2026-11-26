@@ -6,7 +6,7 @@ const rideInclude = {
   exitRequests: { orderBy: { requestedAt: "desc" } },
   navigation: true,
   events: { orderBy: { createdAt: "desc" }, take: 50 },
-  members: { orderBy: { joinedAt: "asc" }, include: { locations: { orderBy: { recordedAt: "asc" } } } },
+  members: { orderBy: { joinedAt: "asc" } },
 };
 
 async function generateRideCode() {
@@ -83,11 +83,18 @@ function toPublicRide(ride) {
   };
 }
 
-async function getRide(rideCode) {
+async function getRide(rideCode, includeLocationHistory = false) {
+  const include = includeLocationHistory
+    ? { ...rideInclude, members: { orderBy: { joinedAt: "asc" }, include: { locations: { orderBy: { recordedAt: "asc" } } } } }
+    : rideInclude;
   const ride = await prisma.ride.findUnique({
-    where: { rideCode: normalizeCode(rideCode) }, include: rideInclude,
+    where: { rideCode: normalizeCode(rideCode) }, include,
   });
   return toPublicRide(ride);
+}
+
+async function getRideHistory(rideCode) {
+  return getRide(rideCode, true);
 }
 
 async function logEvent(tx, rideCode, riderId, eventType, message, metadata) {
@@ -321,6 +328,6 @@ async function updateMemberLocation(rideCode, riderId, { lat, lng, speed }) {
 }
 
 export {
-  createRide, joinRide, getRide, markMemberLeft, assignMemberRole, updateNavigation,
+  createRide, joinRide, getRide, getRideHistory, markMemberLeft, assignMemberRole, updateNavigation,
   setMemberOnline, updateMemberLocation, updateRideStatus, requestExit, reviewExitRequest, createSos,
 };

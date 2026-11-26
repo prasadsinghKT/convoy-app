@@ -4,7 +4,7 @@ import { io } from "socket.io-client";
 import RideDashboard from "./RideDashboard";
 import "./App.css";
 
-const API = "http://localhost:4000";
+const API = "https://convoy-app-lzd3.onrender.com";
 const HISTORY_KEY = "convoy.myRides.v1";
 
 function readRideHistory() {

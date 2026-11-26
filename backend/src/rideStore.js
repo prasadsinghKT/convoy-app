@@ -3,7 +3,6 @@ import { prisma } from "./db.js";
 
 const normalizeCode = (code) => String(code || "").trim().toUpperCase();
 const rideInclude = {
-  members: { orderBy: { joinedAt: "asc" } },
   exitRequests: { orderBy: { requestedAt: "desc" } },
   navigation: true,
   events: { orderBy: { createdAt: "desc" }, take: 50 },

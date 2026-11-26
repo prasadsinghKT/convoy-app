@@ -187,7 +187,7 @@ export default function App() {
     setHistoryDetailLoading(true);
     setError("");
     try {
-      const response = await fetch(`${API}/api/rides/${encodeURIComponent(accountRide.rideCode)}`);
+      const response = await fetch(`${API}/api/rides/${encodeURIComponent(accountRide.rideCode)}/history`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not load ride details.");
       setSelectedHistoryRide({ ...accountRide, details: data });

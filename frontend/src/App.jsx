@@ -566,7 +566,7 @@ export default function App() {
                   <h3>Recent rides</h3>
                   {accountRides.length ? accountRides.map((ride) => <button type="button" className="account-history-row account-history-button" key={ride.rideCode} onClick={() => showAccountRideDetails(ride)} aria-label={`View details for ${ride.name}`}>
                     <div><strong>{ride.name}</strong><small>{ride.destination || "Destination not set"} · {ride.role}</small></div>
-                    <span>{ride.status} · Open →</span>
+                    <span>{ride.status} · Details →</span>
                   </button>) : <p>Your account-linked rides will appear here.</p>}
                 </div>
                 {historyDetailLoading && <p>Loading ride details…</p>}

@@ -117,9 +117,8 @@ function MapController({
 
   useEffect(() => {
     if (location && follow) {
-      map.setView(
+      map.panTo(
         [location.lat, location.lng],
-        17,
         { animate: true }
       );
     }

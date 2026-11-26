@@ -7,6 +7,7 @@ const rideInclude = {
   exitRequests: { orderBy: { requestedAt: "desc" } },
   navigation: true,
   events: { orderBy: { createdAt: "desc" }, take: 50 },
+  members: { orderBy: { joinedAt: "asc" }, include: { locations: { orderBy: { recordedAt: "asc" } } } },
 };
 
 async function generateRideCode() {
@@ -17,10 +18,36 @@ async function generateRideCode() {
   throw new Error("Could not generate a unique ride code. Try again.");
 }
 
+function distanceBetweenKm(a, b) {
+  const radians = (degrees) => degrees * Math.PI / 180;
+  const dLat = radians(b.lat - a.lat);
+  const dLng = radians(b.lng - a.lng);
+  const lat1 = radians(a.lat);
+  const lat2 = radians(b.lat);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(Math.max(0, 1 - h)));
+}
+
+function calculateMemberDistance(locations = []) {
+  let total = 0;
+  for (let index = 1; index < locations.length; index += 1) {
+    const previous = locations[index - 1];
+    const current = locations[index];
+    const gapMs = new Date(current.recordedAt).getTime() - new Date(previous.recordedAt).getTime();
+    // Ignore implausible GPS jumps and gaps; they can inflate a ride's distance.
+    const segment = distanceBetweenKm(previous, current);
+    if (gapMs >= 0 && gapMs <= 5 * 60 * 1000 && segment <= 2) total += segment;
+  }
+  return Number(total.toFixed(2));
+}
+
 function toPublicRide(ride) {
   if (!ride) return null;
   const members = (ride.members || []).map((member) => ({
     ...member,
+    locations: undefined,
+    distanceTravelledKm: calculateMemberDistance(member.locations || []),
+    lastKnownLocation: member.locations?.length ? { lat: member.locations[member.locations.length - 1].lat, lng: member.locations[member.locations.length - 1].lng, recordedAt: new Date(member.locations[member.locations.length - 1].recordedAt).getTime() } : null,
     userId: undefined,
     lastUpdate: member.lastUpdate ? new Date(member.lastUpdate).getTime() : null,
     separatedSince: member.separatedSince ? new Date(member.separatedSince).getTime() : null,
@@ -42,6 +69,7 @@ function toPublicRide(ride) {
     status: ride.status,
     roles: { leaderId: leader?.riderId || null, tailEnderId: tailEnder?.riderId || null },
     members,
+    distanceTravelledKm: Number((members.find((member) => member.riderId === ride.adminId)?.distanceTravelledKm ?? Math.max(0, ...members.map((member) => member.distanceTravelledKm || 0))).toFixed(2)),
     exitRequests: (ride.exitRequests || []).map((request) => ({
       ...request,
       requestedAt: new Date(request.requestedAt).getTime(),

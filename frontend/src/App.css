@@ -1613,3 +1613,117 @@ html, body, #root {
     min-width: 0;
   }
 }
+
+
+/* Mobile home screen: prevent navigation crowding and hero artwork overlap */
+@media (max-width: 650px) {
+  .navbar {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 14px 16px;
+  }
+
+  .navbar .brand {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 16px;
+    letter-spacing: 2.5px;
+  }
+
+  .navbar .nav-actions {
+    flex: 1 0 100%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .navbar .nav-actions > button {
+    min-height: 40px;
+    white-space: nowrap;
+  }
+
+  .navbar .nav-actions .account-link {
+    padding: 9px 10px;
+  }
+
+  .navbar .nav-actions .account-chip {
+    max-width: 110px;
+  }
+
+  .navbar .nav-actions .nav-button:last-child {
+    margin-left: auto;
+    padding: 10px 14px;
+  }
+
+  .container {
+    padding: 30px 16px max(28px, env(safe-area-inset-bottom));
+  }
+
+  .hero {
+    position: relative;
+    z-index: 1;
+    max-width: 100%;
+  }
+
+  .hero h1 {
+    font-size: clamp(40px, 10.5vw, 52px);
+    letter-spacing: -1.8px;
+    line-height: 1.08;
+    overflow-wrap: normal;
+  }
+
+  .hero-description {
+    max-width: 34ch;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  /* Keep the decorative road and bike clear of the hero copy. */
+  .road-scene {
+    display: none;
+  }
+
+  .ride-options {
+    margin-top: 26px;
+    gap: 12px;
+  }
+
+  .ride-card {
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+    padding: 18px;
+    border-radius: 18px;
+  }
+
+  .ride-card .card-icon {
+    width: 42px;
+    height: 42px;
+    font-size: 21px;
+  }
+
+  .ride-card h2 {
+    font-size: 18px;
+  }
+
+  .ride-card p {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .ride-card .arrow {
+    width: 40px;
+    height: 40px;
+  }
+
+  .features {
+    margin-top: 34px;
+    gap: 18px;
+  }
+
+  footer {
+    padding-bottom: max(22px, env(safe-area-inset-bottom));
+  }
+}

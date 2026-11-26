@@ -12,7 +12,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "./RideDashboard.css";
 
-const API = "http://localhost:4000";
+const API = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
 // GPS LOCATION
 function useCurrentLocation() {
@@ -345,6 +345,128 @@ export default function RideDashboard({
   const [duration, setDuration] = useState(null);
   const [routeLoading, setRouteLoading] = useState(false);
 
+  // AUTOMATIC OFF-ROUTE REROUTING
+  const rerouteInFlight = useRef(false);
+  const lastRerouteAt = useRef(0);
+
+  // Approximate distance from the GPS fix to the nearest point on the
+  // displayed route. Local projection is sufficient for this short distance.
+  function distanceFromRouteMeters(point, routePoints) {
+    if (!point || !routePoints || routePoints.length < 2) return Infinity;
+    const latScale = 111320;
+    const lngScale = Math.cos((point.lat * Math.PI) / 180) * 111320;
+    let nearest = Infinity;
+
+    for (let i = 0; i < routePoints.length - 1; i += 1) {
+      const a = routePoints[i];
+      const b = routePoints[i + 1];
+      const ax = (a[1] - point.lng) * lngScale;
+      const ay = (a[0] - point.lat) * latScale;
+      const bx = (b[1] - point.lng) * lngScale;
+      const by = (b[0] - point.lat) * latScale;
+      const dx = bx - ax;
+      const dy = by - ay;
+      const lengthSquared = dx * dx + dy * dy;
+      const t = lengthSquared
+        ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / lengthSquared))
+        : 0;
+      nearest = Math.min(nearest, Math.hypot(ax + t * dx, ay + t * dy));
+    }
+    return nearest;
+  }
+
+  useEffect(() => {
+    const targetLat = Number(
+      selectedDestination?.lat ?? ride.navigation?.destinationLat
+    );
+    const targetLng = Number(
+      selectedDestination?.lng ?? ride.navigation?.destinationLng
+    );
+
+    if (
+      !location ||
+      !route ||
+      route.length < 2 ||
+      !Number.isFinite(targetLat) ||
+      !Number.isFinite(targetLng) ||
+      location.accuracy > 50 ||
+      rerouteInFlight.current
+    ) return;
+
+    const offRouteMeters = distanceFromRouteMeters(location, route);
+    // Ignore small GPS drift; require a cooldown to avoid repeated requests.
+    if (offRouteMeters < 80 || Date.now() - lastRerouteAt.current < 30000) return;
+
+    rerouteInFlight.current = true;
+    lastRerouteAt.current = Date.now();
+
+    (async () => {
+      try {
+        const url =
+          `https://router.project-osrm.org/route/v1/driving/` +
+          `${location.lng},${location.lat};${targetLng},${targetLat}` +
+          `?overview=full&geometries=geojson`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error("Route request failed");
+        const data = await response.json();
+        if (data.code !== "Ok" || !data.routes?.length) {
+          throw new Error("No alternate route found");
+        }
+
+        const next = data.routes[0];
+        const nextRoute = next.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+        setRoute(nextRoute);
+        setDistance((next.distance / 1000).toFixed(1));
+        setDuration(Math.ceil(next.duration / 60));
+        setNotice("You left the planned route. Navigation has been recalculated.");
+
+        // Only the ride admin publishes the replacement shared route.
+        if (isRideAdmin) {
+          const navigationResponse = await fetch(
+            `${API}/api/rides/${encodeURIComponent(ride.rideCode)}/navigation`,
+            {
+              method: "PUT",
+              headers: {
+                "Content-Type": "application/json",
+                ...(sessionStorage.getItem("convoy.authToken")
+                  ? { Authorization: `Bearer ${sessionStorage.getItem("convoy.authToken")}` }
+                  : {}),
+              },
+              body: JSON.stringify({
+                adminId: currentRiderId,
+                destination: ride.navigation?.destination || destination,
+                destinationName: ride.navigation?.destinationName || destinationName,
+                destinationLat: targetLat,
+                destinationLng: targetLng,
+                route: nextRoute,
+                distance: (next.distance / 1000).toFixed(1),
+                duration: Math.ceil(next.duration / 60),
+              }),
+            }
+          );
+          if (!navigationResponse.ok) {
+            throw new Error("Rerouted locally, but could not sync the shared route.");
+          }
+        }
+      } catch (error) {
+        setNotice(error.message || "Automatic rerouting failed.");
+      } finally {
+        rerouteInFlight.current = false;
+      }
+    })();
+
+  }, [
+    location,
+    route,
+    selectedDestination,
+    ride.navigation,
+    ride.rideCode,
+    isRideAdmin,
+    currentRiderId,
+    destination,
+    destinationName,
+  ]);
+
   // RECEIVE SHARED NAVIGATION FROM THE BACKEND
   useEffect(() => {
     const navigation = ride.navigation;
@@ -371,6 +493,7 @@ export default function RideDashboard({
   const [sosAlert, setSosAlert] = useState(null);
   const [elapsedNow, setElapsedNow] = useState(Date.now());
   const [showCrew, setShowCrew] = useState(false);
+  const [showActivity, setShowActivity] = useState(false);
 
   // SEPARATION SIMULATION
   const [simulatedRiderLocation, setSimulatedRiderLocation] = useState(null);
@@ -941,6 +1064,13 @@ export default function RideDashboard({
           >
             Crew ({activeMembers.length})
           </button>
+          <button
+            className="secondary-button"
+            onClick={() => setShowActivity((previous) => !previous)}
+            aria-expanded={showActivity}
+          >
+            Activity
+          </button>
 
           {!isRideAdmin && <button className="secondary-button" onClick={requestToLeave} disabled={exitLoading}>{exitLoading ? "Sending..." : "Request to leave"}</button>}
           {isRideAdmin && ride.status !== "completed" && <button className="secondary-button" onClick={() => changeRideStatus("end")} disabled={actionLoading}>End ride</button>}
@@ -1115,13 +1245,22 @@ export default function RideDashboard({
         </section>
       )}
 
-      <section className="crew-panel">
-        <div className="section-heading"><h2>Ride activity</h2><span>Latest events</span></div>
-        {(ride.events || []).slice(0, 8).map((event) => (
-          <div className="activity-row" key={event.id}><span className="activity-dot" /><div><strong>{event.message}</strong><small>{new Date(event.createdAt).toLocaleString()}</small></div></div>
-        ))}
-        {(!ride.events || ride.events.length === 0) && <p>No activity recorded yet.</p>}
-      </section>
+      {showActivity && (
+        <section className="crew-panel map-drawer activity-drawer">
+          <div className="section-heading">
+            <h2>Ride activity</h2>
+            <button className="secondary-button" onClick={() => setShowActivity(false)}>Close</button>
+          </div>
+          <span className="activity-subtitle">Latest events</span>
+          {(ride.events || []).slice(0, 8).map((event) => (
+            <div className="activity-row" key={event.id}>
+              <span className="activity-dot" />
+              <div><strong>{event.message}</strong><small>{new Date(event.createdAt).toLocaleString()}</small></div>
+            </div>
+          ))}
+          {(!ride.events || ride.events.length === 0) && <p>No activity recorded yet.</p>}
+        </section>
+      )}
 
       {/* MAP */}
       <section className="nav-map-card">

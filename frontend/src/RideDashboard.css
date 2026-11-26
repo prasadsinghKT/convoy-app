@@ -1370,3 +1370,82 @@
   .demo-dashboard .control-secondary{margin-top:6px}
   .demo-dashboard .control-secondary button{font-size:10px;padding:8px}
 }
+
+
+/* Current rider GPS marker */
+.gps-marker {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #2563eb;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, .35);
+}
+.gps-marker::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border: 2px solid rgba(37, 99, 235, .45);
+  border-radius: 50%;
+  animation: gps-marker-pulse 2s ease-out infinite;
+}
+.gps-marker-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+}
+@keyframes gps-marker-pulse {
+  0% { transform: scale(.7); opacity: .8; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+
+
+/* Map-first ride screen: compact header and non-obstructive side drawers */
+@media (min-width: 651px) {
+  .demo-dashboard { padding: 10px 16px 104px; }
+  .demo-dashboard > .dashboard-header {
+    top: 10px; left: 16px; right: 16px;
+    min-height: 72px; height: 72px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 18px; padding: 10px 18px; overflow: hidden;
+    background: rgba(255,254,250,.97);
+    box-shadow: 0 5px 24px rgba(24,37,27,.08);
+  }
+  .demo-dashboard > .dashboard-header > div:first-child {
+    min-width: 0; display: grid; grid-template-columns: auto auto;
+    grid-template-rows: auto auto; align-items: center;
+    column-gap: 12px; row-gap: 2px;
+  }
+  .demo-dashboard .dashboard-brand { grid-column: 1; grid-row: 1; margin: 0; font-size: 11px; letter-spacing: 1.8px; }
+  .demo-dashboard .dashboard-header h1 { grid-column: 1; grid-row: 2; margin: 0; font-size: 19px; line-height: 1.15; white-space: nowrap; }
+  .demo-dashboard .dashboard-header p { display: none; }
+  .demo-dashboard .dashboard-header > div:first-child > div[style] { display: none !important; }
+  .demo-dashboard .dashboard-header .status-pill { display: none; }
+  .demo-dashboard .header-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 7px; }
+  .demo-dashboard .header-actions button { padding: 9px 13px; font-size: 12px; white-space: nowrap; }
+  .demo-dashboard > .nav-map-card { top: 92px; bottom: 104px; left: 16px; right: 16px; }
+  .demo-dashboard > .nav-map-card .nav-map { height: calc(100% - 58px); min-height: 220px; }
+  .demo-dashboard > .nav-map-card .map-topbar { padding: 2px 4px 8px; }
+  .demo-dashboard > .nav-map-card .navigation-bottom { bottom: 8px; left: 12px; right: 12px; }
+  .demo-dashboard > .bottom-control-panel { padding: 8px max(12px,calc((100vw - 1000px)/2)); }
+  .demo-dashboard .bottom-control-panel p { margin-top: 4px; }
+  .demo-dashboard .map-drawer { z-index: 1250; }
+  .demo-dashboard .activity-drawer { display: block; }
+}
+@media (max-width: 650px) {
+  .demo-dashboard > .dashboard-header { height: auto; min-height: 70px; padding: 10px 12px; }
+  .demo-dashboard .dashboard-header h1 { font-size: 18px; margin: 2px 0; }
+  .demo-dashboard .dashboard-header p,
+  .demo-dashboard .dashboard-header > div:first-child > div[style],
+  .demo-dashboard .dashboard-header .status-pill { display: none; }
+  .demo-dashboard .header-actions { width: auto; flex-wrap: nowrap; gap: 5px; }
+  .demo-dashboard .header-actions button { padding: 8px 10px; font-size: 11px; }
+  .demo-dashboard > .nav-map-card { top: 88px; bottom: 112px; }
+  .demo-dashboard > .nav-map-card .nav-map { height: calc(100% - 58px); min-height: 180px; }
+  .demo-dashboard .map-drawer { z-index: 1250; }
+  .demo-dashboard .activity-drawer { display: block; }
+}

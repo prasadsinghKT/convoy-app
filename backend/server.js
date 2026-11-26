@@ -8,7 +8,7 @@ import {
   setMemberOnline, updateMemberLocation, updateRideStatus, requestExit, reviewExitRequest, createSos,
 } from "./src/rideStore.js";
 import { prisma } from "./src/db.js";
-import { authenticateRequest, registerAccount, loginAccount, googleLogin, getAccount, updateEmergencyContact, getAccountRideHistory, verifyToken } from "./src/auth.js";
+import { authenticateRequest, registerAccount, loginAccount, googleLogin, getAccount, updateEmergencyContact, updateRiderProfile, getAccountRideHistory, verifyToken } from "./src/auth.js";
 
 const app = express();
 app.use(cors());
@@ -57,6 +57,14 @@ app.get("/api/auth/rides", async (req, res) => {
   try { return res.json({ rides: await getAccountRideHistory(req.auth.sub) }); }
   catch (error) { console.error("Ride history:", error); return res.status(500).json({ error: "Could not retrieve ride history." }); }
 });
+app.put("/api/auth/rider-profile", async (req, res) => {
+  if (!req.auth?.sub) return res.status(401).json({ error: "Please sign in." });
+  try {
+    const result = await updateRiderProfile(req.auth.sub, req.body || {});
+    if (result.error) return res.status(result.status).json({ error: result.error });
+    return res.json(result);
+  } catch (error) { console.error("Rider profile:", error); return res.status(500).json({ error: "Could not update rider profile." }); }
+});
 app.put("/api/auth/emergency-contact", async (req, res) => {
   if (!req.auth?.sub) return res.status(401).json({ error: "Please sign in." });
   try {
@@ -72,9 +80,13 @@ app.get("/api/health", async (_req, res) => {
 });
 
 app.post("/api/rides", async (req, res) => {
+  if (!req.auth?.sub) return res.status(401).json({ error: "Please sign in to create a ride." });
   try {
     const { name, destination, creatorName, navigation } = req.body || {};
     if (name != null && typeof name !== "string") return res.status(400).json({ error: "Ride name must be text." });
+    if (!navigation) {
+      return res.status(400).json({ error: "Navigation is missing. Enable location, choose a destination, and wait for the route to calculate before creating the ride." });
+    }
     let initialNavigation = null;
     if (navigation) {
       const { destinationLat, destinationLng, route, destinationName, distance, duration, stops } = navigation;

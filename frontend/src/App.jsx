@@ -587,7 +587,7 @@ export default function App() {
                     <p><strong>Ended:</strong> {endAt ? new Date(endAt).toLocaleString() : "Still active / not recorded"}</p>
                     <p><strong>Duration:</strong> {durationText}</p>
                     <p><strong>Distance travelled:</strong> {detailRide.distanceTravelledKm != null ? `${detailRide.distanceTravelledKm} km (GPS estimate)` : "Not recorded"}</p>\n                    <p><strong>Planned route:</strong> {detailRide.navigation?.distance != null ? `${detailRide.navigation.distance} km` : "Not recorded"}</p>
-                    <p className="account-history-note">Actual distance travelled needs recorded GPS history; the value above is the planned route distance.</p>
+                    <p className="account-history-note">GPS distance is an estimate from recorded location points; long gaps and large jumps are skipped.</p>
                     <h4>Crew timeline</h4>
                     {crew.length ? crew.map((member) => <p key={member.riderId}><strong>{member.name}</strong> · joined {member.joinedAt ? new Date(member.joinedAt).toLocaleString() : "time not recorded"}{member.leftAt ? ` · left ${new Date(member.leftAt).toLocaleString()}` : member.status === "left" ? " · left (time not recorded)" : " · still in ride"}{member.status === "left" && member.lastKnownLocation ? ` · last GPS: ${member.lastKnownLocation.lat.toFixed(5)}, ${member.lastKnownLocation.lng.toFixed(5)}` : ""}</p>) : <p>No crew details recorded.</p>}
                     <h4>Ride activity</h4>

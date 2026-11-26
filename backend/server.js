@@ -4,7 +4,7 @@ import cors from "cors";
 import { createServer } from "node:http";
 import { Server } from "socket.io";
 import {
-  createRide, joinRide, getRide, markMemberLeft, assignMemberRole, updateNavigation,
+  createRide, joinRide, getRide, getRideHistory, markMemberLeft, assignMemberRole, updateNavigation,
   setMemberOnline, updateMemberLocation, updateRideStatus, requestExit, reviewExitRequest, createSos,
 } from "./src/rideStore.js";
 import { prisma } from "./src/db.js";
@@ -121,6 +121,17 @@ app.post("/api/rides/:code/join", async (req, res) => {
     broadcastRide(result.ride);
     return res.status(200).json({ success: true, message: "Successfully joined the ride.", rideCode: result.ride.rideCode, riderId: result.riderId, ride: result.ride });
   } catch (error) { console.error("Join ride:", error); return res.status(500).json({ error: "Could not join ride." }); }
+});
+
+app.get("/api/rides/:code/history", async (req, res) => {
+  try {
+    const ride = await getRideHistory(req.params.code);
+    if (!ride) return res.status(404).json({ error: "Ride not found." });
+    return res.json(ride);
+  } catch (error) {
+    console.error("Get ride history:", error);
+    return res.status(500).json({ error: "Could not retrieve ride history." });
+  }
 });
 
 app.get("/api/rides/:code", async (req, res) => {

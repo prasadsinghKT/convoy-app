@@ -111,7 +111,6 @@ function MapController({
   location,
   follow,
   recenterRequest,
-  route,
 }) {
   const map = useMap();
 
@@ -130,13 +129,6 @@ function MapController({
       map.panTo([location.lat, location.lng], { animate: true });
     }
   }, [recenterRequest, location, map]);
-
-  useEffect(() => {
-    if (route && route.length > 1) {
-      // Keep the current zoom; move the map to the route start instead.
-      map.panTo(route[0], { animate: true });
-    }
-  }, [route, map]);
 
   return null;
 }
@@ -1316,7 +1308,6 @@ export default function RideDashboard({
             location={location}
             follow={follow}
             recenterRequest={recenterRequest}
-            route={route}
           />
 
           {/* CURRENT RIDER */}

@@ -327,6 +327,9 @@ export default function RideDashboard({
   currentRiderId,
   socket,
 }) {
+  // Define admin permission before effects that reference it.
+  const isRideAdmin = currentRiderId === (ride.adminId || ride.creatorId);
+
   const { location, gpsStatus, gpsError } = useCurrentLocation();
 
   const [follow, setFollow] = useState(true);
@@ -513,10 +516,6 @@ export default function RideDashboard({
     socket.on("ride_notification", onRideNotification);
     return () => { socket.off("sos_alert", onSos); socket.off("ride_notification", onRideNotification); };
   }, [socket]);
-
-  // ADMIN PERMISSION
-  const isRideAdmin =
-    currentRiderId === (ride.adminId || ride.creatorId);
 
   // CREW DATA
   const activeMembers = (ride.members || []).filter(

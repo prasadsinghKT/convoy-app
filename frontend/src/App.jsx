@@ -180,6 +180,29 @@ export default function App() {
     finally { setAuthBusy(false); }
   }
 
+  async function openAccountRide(accountRide) {
+    setError("");
+    try {
+      const token = sessionStorage.getItem(AUTH_TOKEN_KEY);
+      if (!token || !accountRide?.rideCode || !accountRide?.riderId) {
+        throw new Error("Could not find your saved rider session for this ride. Please sign in again.");
+      }
+      const response = await fetch(`${API}/api/rides/${encodeURIComponent(accountRide.rideCode)}`);
+      const rideData = await response.json();
+      if (!response.ok) throw new Error(rideData.error || "Could not open this ride.");
+      const member = (rideData.members || []).find((item) => item.riderId === accountRide.riderId);
+      if (!member || member.status === "left") throw new Error("Your rider session is no longer active for this ride.");
+      sessionStorage.setItem(RIDE_SESSION_KEY, JSON.stringify({ rideCode: rideData.rideCode, riderId: accountRide.riderId }));
+      setRide(rideData);
+      setRiderId(accountRide.riderId);
+      setMembers(rideData.members || []);
+      setRiderName(member.name || account?.name || "");
+      setAuthMode(null);
+    } catch (err) {
+      setError(err.message || "Could not open this ride.");
+    }
+  }
+
   function signOut() {
     sessionStorage.removeItem(AUTH_TOKEN_KEY); setAccount(null); setAuthMode("welcome"); setError("");
   }
@@ -523,10 +546,10 @@ export default function App() {
                 <h2>My Rides</h2><p>{account?.email}</p>
                 <div className="account-history">
                   <h3>Recent rides</h3>
-                  {accountRides.length ? accountRides.map((ride) => <div className="account-history-row" key={ride.rideCode}>
+                  {accountRides.length ? accountRides.map((ride) => <button type="button" className="account-history-row account-history-button" key={ride.rideCode} onClick={() => openAccountRide(ride)} aria-label={`Open ${ride.name}`}>
                     <div><strong>{ride.name}</strong><small>{ride.destination || "Destination not set"} · {ride.role}</small></div>
-                    <span>{ride.status}</span>
-                  </div>) : <p>Your account-linked rides will appear here.</p>}
+                    <span>{ride.status} · Open →</span>
+                  </button>) : <p>Your account-linked rides will appear here.</p>}
                 </div>
                 <button type="button" className="submit-button" onClick={() => { setAuthMode("rider-profile-summary"); setError(""); }}>Rider Profile</button>
                 <button type="button" className="submit-button" onClick={() => { setAuthMode("emergency-contact"); setError(""); }}>Emergency Contact</button>

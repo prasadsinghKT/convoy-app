@@ -124,20 +124,15 @@ function MapController({
 
   useEffect(() => {
     if (location && recenterRequest > 0) {
-      map.flyTo(
-        [location.lat, location.lng],
-        17,
-        { animate: true, duration: 1 }
-      );
+      // Recenter without forcing a particular zoom level.
+      map.panTo([location.lat, location.lng], { animate: true });
     }
   }, [recenterRequest, location, map]);
 
   useEffect(() => {
     if (route && route.length > 1) {
-      map.fitBounds(route, {
-        padding: [40, 40],
-        maxZoom: 16,
-      });
+      // Keep the current zoom; move the map to the route start instead.
+      map.panTo(route[0], { animate: true });
     }
   }, [route, map]);
 

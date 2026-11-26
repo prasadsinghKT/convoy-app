@@ -1747,3 +1747,18 @@ html, body, #root {
 .account-history-button > span {
   white-space: nowrap;
 }
+
+.account-history-detail {
+  margin: 14px 0 18px;
+  padding: 16px;
+  border: 1px solid rgba(198, 163, 91, .35);
+  border-radius: 16px;
+  background: rgba(20, 24, 20, .72);
+  max-height: 48vh;
+  overflow-y: auto;
+  text-align: left;
+}
+.account-history-detail h3 { margin: 0 0 12px; }
+.account-history-detail h4 { margin: 16px 0 8px; }
+.account-history-detail p { margin: 7px 0; overflow-wrap: anywhere; }
+.account-history-note { opacity: .72; font-size: .88rem; }

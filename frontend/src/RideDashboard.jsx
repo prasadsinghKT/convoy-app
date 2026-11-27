@@ -59,7 +59,7 @@ function useCurrentLocation() {
           },
           {
             enableHighAccuracy: true,
-            maximumAge: 0,
+            maximumAge: 1000,
             timeout: 20000,
           }
         );
@@ -106,6 +106,50 @@ function calculateDistance(lat1, lon1, lat2, lon2) {
   );
 }
 
+
+// Return only the route ahead of the rider, trimming the portion already travelled.
+function getRemainingRoute(routePoints, location) {
+  if (!routePoints || routePoints.length < 2 || !location) return routePoints;
+
+  const latScale = 111320;
+  const lngScale = Math.cos((location.lat * Math.PI) / 180) * 111320;
+  let nearestIndex = 0;
+  let nearestDistance = Infinity;
+  let nearestPoint = null;
+
+  for (let i = 0; i < routePoints.length - 1; i += 1) {
+    const a = routePoints[i];
+    const b = routePoints[i + 1];
+    const ax = (a[1] - location.lng) * lngScale;
+    const ay = (a[0] - location.lat) * latScale;
+    const bx = (b[1] - location.lng) * lngScale;
+    const by = (b[0] - location.lat) * latScale;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lengthSquared = dx * dx + dy * dy;
+    const t = lengthSquared
+      ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / lengthSquared))
+      : 0;
+    const projectedX = ax + t * dx;
+    const projectedY = ay + t * dy;
+    const distance = Math.hypot(projectedX, projectedY);
+
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearestIndex = i;
+      nearestPoint = [
+        a[0] + t * (b[0] - a[0]),
+        a[1] + t * (b[1] - a[1]),
+      ];
+    }
+  }
+
+  // Keep the full route if GPS is clearly away from it (e.g. before navigation starts).
+  if (nearestDistance > 250 || !nearestPoint) return routePoints;
+
+  return [nearestPoint, ...routePoints.slice(nearestIndex + 1)];
+}
+
 // MAP CONTROLLER
 function MapController({
   location,
@@ -116,17 +160,14 @@ function MapController({
 
   useEffect(() => {
     if (location && follow) {
-      map.panTo(
-        [location.lat, location.lng],
-        { animate: true }
-      );
+      map.panTo([location.lat, location.lng], { animate: false });
     }
   }, [location, follow, map]);
 
   useEffect(() => {
     if (location && recenterRequest > 0) {
       // Recenter without forcing a particular zoom level.
-      map.panTo([location.lat, location.lng], { animate: true });
+      map.panTo([location.lat, location.lng], { animate: false });
     }
   }, [recenterRequest, location, map]);
 
@@ -1370,7 +1411,8 @@ export default function RideDashboard({
           {/* SHARED ROUTE */}
           {route && (
             <Polyline
-              positions={route}
+              positions={getRemainingRoute(route, location)}
+              renderer={L.canvas({ padding: 0.5 })}
               pathOptions={{
                 color: "#2563eb",
                 weight: 7,
